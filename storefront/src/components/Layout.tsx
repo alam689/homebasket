@@ -10,7 +10,7 @@ import { useWishlist } from '../state/wishlist'
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="HomeBasket home">
-      <img src="/favicon.svg" alt="" className="h-8 w-8" />
+      <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-8 w-8" />
       <span className={`text-lg font-extrabold tracking-tight ${light ? 'text-white' : 'text-navy-900'}`}>
         Home<span className="text-gradient">Basket</span>
       </span>
@@ -174,7 +174,7 @@ function DemoBar() {
         onClick={async () => {
           await api.demoReset()
           localStorage.removeItem('hb.cart.v2')
-          location.href = '/'
+          location.href = import.meta.env.BASE_URL
         }}
       >
         Reset demo

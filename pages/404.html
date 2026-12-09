@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>HomeBasket</title>
+    <script>
+      // GitHub Pages serves this for any unknown path, e.g. a refreshed /homebasket/orders/123.
+      // Stash the path, then load the right app's index; its index.html restores the path.
+      ;(function () {
+        var l = window.location
+        var seg = l.pathname.split('/')[1]
+        var base = l.hostname.endsWith('github.io') && seg ? '/' + seg + '/' : '/'
+        var app = l.pathname.indexOf(base + 'admin') === 0 ? base + 'admin/' : base
+        sessionStorage.setItem('hb.redirect', l.pathname + l.search + l.hash)
+        l.replace(app)
+      })()
+    </script>
+  </head>
+  <body></body>
+</html>

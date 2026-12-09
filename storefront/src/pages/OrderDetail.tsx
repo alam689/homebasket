@@ -194,7 +194,7 @@ export default function OrderDetail() {
 
         {!['DELIVERED', 'CANCELLED', 'RETURNED_TO_ORIGIN', 'PARTIALLY_DELIVERED'].includes(order.status) && (
           <p className="rounded-xl border border-dashed border-slate-300 p-4 text-xs text-slate-500">
-            Demo: staff move this order forward in the <a href="/admin/" className="underline" target="_blank" rel="noreferrer">Admin panel</a>. Refresh to see changes.
+            Demo: staff move this order forward in the <a href={`${import.meta.env.BASE_URL}admin/`} className="underline" target="_blank" rel="noreferrer">Admin panel</a>. Refresh to see changes.
           </p>
         )}
       </aside>

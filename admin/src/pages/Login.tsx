@@ -15,7 +15,7 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-linear-to-b from-navy-900 via-navy-700 to-[#4aa8dd] p-4">
       <div className="card w-full max-w-lg p-6">
         <div className="mb-5 flex items-center gap-2">
-          <img src="/admin/favicon.svg" alt="" className="h-8 w-8" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-8 w-8" />
           <div>
             <h1 className="font-bold">HomeBasket Admin</h1>
             <p className="text-xs text-slate-500">Demo: choose a staff account to see its role-scoped view.</p>

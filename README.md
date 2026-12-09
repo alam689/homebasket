@@ -17,6 +17,19 @@ The admin dev server listens on port 5180. The storefront dev server proxies `/a
 
 "Reset demo" in the storefront's top bar clears all data and reseeds a week of sample orders.
 
+## Deploy (GitHub Pages)
+
+Every push to `main` runs `.github/workflows/pages.yml`. It builds both apps with `BASE_PATH=/<repo>/` and publishes:
+
+- storefront: `https://alam689.github.io/homebasket/`
+- admin: `https://alam689.github.io/homebasket/admin/`
+
+One-time setup: in the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
+
+GitHub Pages has no single-page-app fallback. `pages/404.html` stores the requested path and loads the right app, and each app's `index.html` restores the path, so deep links and refreshes work.
+
+To build the Pages version locally, set `BASE_PATH` (in Git Bash, prefix with `MSYS_NO_PATHCONV=1` so the path is not rewritten), then run `npm run build`.
+
 ## The mock backend
 
 The NestJS API does not exist yet. `shared/src/db.ts`, `customerApi.ts` and `adminApi.ts` stand in for it, and enforce the decisions from *HomeBasket SRS v1.0 Review*:

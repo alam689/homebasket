@@ -63,7 +63,7 @@ export function Shell() {
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-y-auto bg-linear-to-b from-navy-950 to-navy-900 text-navy-100/80 md:flex">
         <div className="flex items-center gap-2 px-4 py-4">
-          <img src="/admin/favicon.svg" alt="" className="h-7 w-7" />
+          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-7 w-7" />
           <span className="font-bold text-white">
             Home<span className="text-gradient">Basket</span> <span className="eyebrow font-normal text-brand-300">Admin</span>
           </span>
@@ -96,7 +96,7 @@ export function Shell() {
           <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Demo data</span>
           <span className="text-xs text-slate-500">Warehouse: Dhaka Central (Tejgaon)</span>
           <div className="ml-auto flex items-center gap-3 text-sm">
-            <a href="/" target="_blank" rel="noreferrer" className="text-slate-500 hover:text-brand-700">
+            <a href={import.meta.env.BASE_URL.replace(/admin\/$/, '')} target="_blank" rel="noreferrer" className="text-slate-500 hover:text-brand-700">
               Open storefront ↗
             </a>
             <span className="text-right leading-tight">

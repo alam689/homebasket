@@ -7,8 +7,10 @@ const shared = fileURLToPath(new URL('../shared/src', import.meta.url))
 
 // Served under /admin/ and reached through the storefront dev server
 // (http://localhost:5173/admin/) so both apps share one origin and one mock DB.
+// BASE_PATH is the storefront's URL prefix ('/' locally, '/homebasket/' on
+// GitHub Pages); the admin app always lives in its admin/ folder.
 export default defineConfig({
-  base: '/admin/',
+  base: `${process.env.BASE_PATH ?? '/'}admin/`,
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@hb/shared': shared } },
   server: {
