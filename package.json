@@ -1,0 +1,9 @@
+{
+  "name": "homebasket",
+  "private": true,
+  "scripts": {
+    "dev": "node dev.mjs",
+    "build": "npm --prefix storefront run build && npm --prefix admin run build",
+    "install:all": "npm --prefix storefront install && npm --prefix admin install"
+  }
+}
