@@ -22,7 +22,7 @@ export default function Login() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [resetting, setResetting] = useState(false)
-  if (staff) return <Navigate to="/" replace />
+  if (staff) return <Navigate to="/admin" replace />
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()

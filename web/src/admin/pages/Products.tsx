@@ -261,7 +261,7 @@ function PhotoEditor({ product, onChange }: { product: Product; onChange: (photo
       </div>
       {!uploads.length && folder.length > 0 && (
         <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
-          Now showing {folder.length} photo(s) from storefront/public/products/:
+          Now showing {folder.length} photo(s) from web/public/products/:
           {folder.map((f) => <img key={f} src={photoUrl(f)} alt="" className="size-6 rounded object-cover" />)}
           Uploading replaces them.
         </p>

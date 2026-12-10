@@ -62,7 +62,7 @@ export interface Product {
   active: boolean
   /**
    * Photos uploaded in the admin, as image data URLs, main first. When present they replace the
-   * files in storefront/public/products/ for this product.
+   * files in web/public/products/ for this product.
    */
   uploadedPhotos?: string[]
 }
@@ -70,7 +70,7 @@ export interface Product {
 /** Product with live availability per variant, as the API returns it. */
 export interface ProductView extends Product {
   available: Record<string, number>
-  /** Photos to show, main first: uploads, else files from storefront/public/products/. Empty means show the emoji. */
+  /** Photos to show, main first: uploads, else files from web/public/products/. Empty means show the emoji. */
   photos: string[]
 }
 

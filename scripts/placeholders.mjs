@@ -1,4 +1,4 @@
-// Writes a placeholder image, storefront/public/products/<slug>.svg, for every product that has
+// Writes a placeholder image, web/public/products/<slug>.svg, for every product that has
 // no real photo yet: its icon and name on its tile colour. Real photos (.jpg, .png, .webp, .avif)
 // always win: scripts/photos.mjs ignores a placeholder once a real photo exists for the slug.
 //
@@ -6,7 +6,7 @@
 //      npm run placeholders -- --force   (rewrites every placeholder)
 import fs from 'node:fs'
 
-const dir = new URL('../storefront/public/products/', import.meta.url)
+const dir = new URL('../web/public/products/', import.meta.url)
 const catalog = fs.readFileSync(new URL('../shared/src/data/catalog.ts', import.meta.url), 'utf8')
 const force = process.argv.includes('--force')
 

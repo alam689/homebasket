@@ -167,7 +167,7 @@ function SlaTable({ rows, t }: { rows: Order[]; t: number }) {
         <tbody>
           {rows.map((o) => (
             <tr key={o.id}>
-              <td className="td"><Link className="text-brand-800 hover:underline" to={`/orders/${o.id}`}>{o.number}</Link></td>
+              <td className="td"><Link className="text-brand-800 hover:underline" to={`/admin/orders/${o.id}`}>{o.number}</Link></td>
               <td className="td"><StatusBadge status={o.status} packed={o.packed} /></td>
               <td className="td">{dt(o.history.find((h) => h.status === 'CONFIRMED')?.at)}</td>
               <td className="td">{dt(o.deliveryDeadline)}</td>

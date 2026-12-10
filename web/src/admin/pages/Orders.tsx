@@ -67,7 +67,7 @@ export function OrderTable({ orders, onChange, showActions = true }: { orders: O
             return (
               <tr key={o.id} className="hover:bg-slate-50">
                 <td className="td">
-                  <Link to={`/orders/${o.id}`} className="font-semibold text-brand-800 hover:underline">{o.number}</Link>
+                  <Link to={`/admin/orders/${o.id}`} className="font-semibold text-brand-800 hover:underline">{o.number}</Link>
                   <span className="block text-xs text-slate-500">{ago(o.createdAt)} · {o.lines.length} items</span>
                 </td>
                 <td className="td">

@@ -1,6 +1,6 @@
 import { PHOTOS } from './data/photos'
 
-/** Photo paths for a product (main photo first), from storefront/public/products/. */
+/** Photo paths for a product (main photo first), from web/public/products/. */
 export const photosOf = (slug: string): string[] => PHOTOS[slug] ?? []
 
 /** Photos to show for a product, main first: admin uploads if any, else its files. */
@@ -11,10 +11,10 @@ export const productPhotos = (p: { slug: string; uploadedPhotos?: string[] }): s
 export const isImageIcon = (icon: string): boolean => /^(data:image\/|https?:|\/)/.test(icon)
 
 /**
- * Turns a stored photo path into a URL. Photos live under the storefront's site root; the admin
- * app is served from <root>/admin/, so its base is trimmed back to the root.
+ * Turns a stored photo path into a URL. Photos live under the site root (web/public/), which is
+ * BASE_URL for both the store and the admin panel.
  */
 export function photoUrl(path: string): string {
   if (/^(https?:|data:|\/)/.test(path)) return path
-  return import.meta.env.BASE_URL.replace(/admin\/$/, '') + path
+  return import.meta.env.BASE_URL + path
 }

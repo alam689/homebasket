@@ -31,7 +31,7 @@ export function Refunds() {
               <tbody>
                 {data.queue.map((q) => (
                   <tr key={q.order.id + (q.returnId ?? '')}>
-                    <td className="td"><Link className="text-brand-800 hover:underline" to={`/orders/${q.order.id}`}>{q.order.number}</Link><span className="block text-xs text-slate-500">{q.order.customerMobile}</span></td>
+                    <td className="td"><Link className="text-brand-800 hover:underline" to={`/admin/orders/${q.order.id}`}>{q.order.number}</Link><span className="block text-xs text-slate-500">{q.order.customerMobile}</span></td>
                     <td className="td">{q.reason}</td>
                     <td className="td">{payLabel(q.order)}</td>
                     <td className="td text-right font-semibold tabular-nums">{money(q.amountPaisa)}</td>
@@ -62,7 +62,7 @@ function RefundTable({ refunds }: { refunds: Refund[] }) {
           {refunds.map((r) => (
             <tr key={r.id}>
               <td className="td">{r.id}<span className="block text-xs text-slate-500">{dt(r.createdAt)}</span></td>
-              <td className="td"><Link className="text-brand-800 hover:underline" to={`/orders/${r.orderId}`}>{r.orderNumber}</Link>{r.returnId && <span className="block text-xs text-slate-500">Return {r.returnId}</span>}</td>
+              <td className="td"><Link className="text-brand-800 hover:underline" to={`/admin/orders/${r.orderId}`}>{r.orderNumber}</Link>{r.returnId && <span className="block text-xs text-slate-500">Return {r.returnId}</span>}</td>
               <td className="td">{r.method}{r.account && <span className="block font-mono text-xs text-slate-500">{r.account}</span>}</td>
               <td className="td text-right tabular-nums">{money(r.amountPaisa)}</td>
               <td className={`td text-xs font-semibold ${r.status === 'PAID' ? 'text-brand-700' : r.status === 'REJECTED' ? 'text-slate-500' : 'text-amber-700'}`}>{r.status === 'PENDING_APPROVAL' ? 'Awaiting approval' : r.status}</td>
@@ -170,7 +170,7 @@ export function CodSettlement() {
               {forCourier.map((o) => (
                 <tr key={o.id}>
                   <td className="td"><input type="checkbox" checked={selected.includes(o.id)} onChange={(e) => setSelected((s) => (e.target.checked ? [...s, o.id] : s.filter((x) => x !== o.id)))} aria-label={o.number} /></td>
-                  <td className="td"><Link className="text-brand-800 hover:underline" to={`/orders/${o.id}`}>{o.number}</Link></td>
+                  <td className="td"><Link className="text-brand-800 hover:underline" to={`/admin/orders/${o.id}`}>{o.number}</Link></td>
                   <td className="td font-mono text-xs">{o.courier?.trackingId}</td>
                   <td className="td">{dt([...o.history].reverse().find((h) => h.status === 'DELIVERED' || h.status === 'PARTIALLY_DELIVERED')?.at)}</td>
                   <td className="td text-right tabular-nums">{money(o.codCollectedPaisa ?? 0)}</td>

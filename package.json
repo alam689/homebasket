@@ -6,7 +6,7 @@
     "dev:mock": "node dev.mjs --mock",
     "photos": "node scripts/photos.mjs",
     "placeholders": "node scripts/placeholders.mjs",
-    "build": "node scripts/photos.mjs && npm --prefix storefront run build && npm --prefix admin run build",
-    "install:all": "npm --prefix storefront install && npm --prefix admin install && npm --prefix server install"
+    "build": "node scripts/photos.mjs && npm --prefix web run build",
+    "install:all": "npm --prefix web install && npm --prefix server install"
   }
 }

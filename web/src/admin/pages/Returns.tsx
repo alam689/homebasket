@@ -36,7 +36,7 @@ export default function Returns() {
                 return (
                   <tr key={r.id}>
                     <td className="td">{r.id}<span className="block text-xs text-slate-500">{dt(r.createdAt)}</span></td>
-                    <td className="td"><Link to={`/orders/${r.orderId}`} className="text-brand-800 hover:underline">{r.orderNumber}</Link><span className="block text-xs text-slate-500">{o && payLabel(o, true)}</span></td>
+                    <td className="td"><Link to={`/admin/orders/${r.orderId}`} className="text-brand-800 hover:underline">{r.orderNumber}</Link><span className="block text-xs text-slate-500">{o && payLabel(o, true)}</span></td>
                     <td className="td text-xs">
                       {r.items.map((i) => (
                         <span key={i.variantId} className="block">

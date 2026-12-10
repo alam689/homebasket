@@ -87,10 +87,10 @@ export default function Dashboard() {
       <PageHeader title={`Good day, ${staff?.name.split(' ')[0]}`} sub="Today at Dhaka Central. Figures exclude cancelled and unpaid bKash orders." />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Orders today" value={k.ordersToday} to="/orders" />
+        <Kpi label="Orders today" value={k.ordersToday} to="/admin/orders" />
         <Kpi label="Order value, 7 days" value={money(k.gmv7dPaisa)} />
         <Kpi label="Deadline breaches" value={k.deadlineBreaches} tone={k.deadlineBreaches ? 'bad' : undefined} hint="5-day city / 10-day other" to={can('reports') ? '/reports/sla' : undefined} />
-        <Kpi label="Pending approvals" value={k.pendingApprovals} tone={k.pendingApprovals ? 'warn' : undefined} to="/approvals" />
+        <Kpi label="Pending approvals" value={k.pendingApprovals} tone={k.pendingApprovals ? 'warn' : undefined} to="/admin/approvals" />
       </div>
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
@@ -98,7 +98,7 @@ export default function Dashboard() {
         <Kpi label="To pack" value={k.toPack} to={can('ops.packing') ? '/ops/packing' : undefined} />
         <Kpi label="To dispatch" value={k.toDispatch} to={can('ops.dispatch') ? '/ops/delivery' : undefined} />
         <Kpi label="On the road" value={k.onTheRoad} to={can('ops.dispatch') ? '/ops/delivery' : undefined} />
-        <Kpi label="Open returns" value={k.returnsOpen} to="/returns" />
+        <Kpi label="Open returns" value={k.returnsOpen} to="/admin/returns" />
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
@@ -108,7 +108,7 @@ export default function Dashboard() {
           <ul className="space-y-1.5 text-sm">
             {PIPELINE.filter((s) => data.byStatus[s]).map((s) => (
               <li key={s} className="flex justify-between">
-                <Link to={`/orders?status=${s}`} className="text-slate-600 hover:text-brand-700">{STATUS_LABEL[s]}</Link>
+                <Link to={`/admin/orders?status=${s}`} className="text-slate-600 hover:text-brand-700">{STATUS_LABEL[s]}</Link>
                 <span className="font-semibold tabular-nums">{data.byStatus[s]}</span>
               </li>
             ))}

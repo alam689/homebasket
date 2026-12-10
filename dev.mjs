@@ -1,4 +1,4 @@
-// Start the storefront (:5173) and admin (:5180) dev servers together.
+// Start the web app (:5173): the store, with the admin panel at /admin.
 // Open http://localhost:5173 for the store and http://localhost:5173/admin/ for admin.
 //
 // With a .env file (Postgres settings, see .env.example) this also starts the API server
@@ -7,7 +7,7 @@
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 
-// Pick up any photos added to storefront/public/products/.
+// Pick up any photos added to web/public/products/.
 execFileSync(process.execPath, [new URL('./scripts/photos.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')], { stdio: 'inherit' })
 
 const useServer = existsSync(new URL('./.env', import.meta.url)) && !process.argv.includes('--mock')
@@ -15,7 +15,7 @@ console.log(useServer ? 'data: Postgres through the API server (server/)' : 'dat
 
 const env = { ...process.env, ...(useServer ? { VITE_API_URL: '/api' } : {}) }
 const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
-const apps = [['store', 'storefront'], ['admin', 'admin'], ...(useServer ? [['api', 'server']] : [])]
+const apps = [['web', 'web'], ...(useServer ? [['api', 'server']] : [])]
 for (const [name, dir] of apps) {
   const p = spawn(npm, ['run', 'dev'], { cwd: new URL(`./${dir}/`, import.meta.url), shell: true, env })
   const tag = (s) => s.toString().split('\n').filter(Boolean).map((l) => `[${name}] ${l}`).join('\n')

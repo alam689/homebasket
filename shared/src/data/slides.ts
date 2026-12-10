@@ -1,6 +1,6 @@
 import type { Slide } from '../types'
 
-/** The home page slider's starting slides. Images are in storefront/public/slides/. */
+/** The home page slider's starting slides. Images are in web/public/slides/. */
 export const seedSlides = (): Slide[] => [
   {
     id: 'sl-1',

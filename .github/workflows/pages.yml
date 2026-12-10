@@ -1,4 +1,4 @@
-# Builds the storefront (site root) and admin panel (/admin/) and deploys them to GitHub Pages.
+# Builds the web app (store at the site root, admin panel at /admin/) and deploys it to GitHub Pages.
 name: Deploy to GitHub Pages
 
 on:
@@ -28,18 +28,15 @@ jobs:
           node-version: 22
       - name: Install
         run: |
-          npm ci --prefix storefront
-          npm ci --prefix admin
+          npm ci --prefix web
       - name: Build
         run: |
           node scripts/photos.mjs
-          npm --prefix storefront run build
-          npm --prefix admin run build
+          npm --prefix web run build
       - name: Assemble site
         run: |
-          mkdir -p _site/admin
-          cp -r storefront/dist/. _site/
-          cp -r admin/dist/. _site/admin/
+          mkdir -p _site
+          cp -r web/dist/. _site/
           cp pages/404.html _site/404.html
           touch _site/.nojekyll
       - uses: actions/upload-pages-artifact@v3

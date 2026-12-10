@@ -14,48 +14,48 @@ interface Item {
 
 /** Operations is a role-scoped section of the admin app (SRS review, item 1). */
 const NAV: { section: string; items: Item[] }[] = [
-  { section: 'Overview', items: [{ to: '/', label: 'Dashboard', perm: 'dashboard' }] },
+  { section: 'Overview', items: [{ to: '/admin', label: 'Dashboard', perm: 'dashboard' }] },
   {
     section: 'Sales',
     items: [
-      { to: '/orders', label: 'Orders', perm: 'orders.view' },
-      { to: '/returns', label: 'Returns', perm: 'orders.view' },
-      { to: '/customers', label: 'Customers', perm: 'customers.manage' },
+      { to: '/admin/orders', label: 'Orders', perm: 'orders.view' },
+      { to: '/admin/returns', label: 'Returns', perm: 'orders.view' },
+      { to: '/admin/customers', label: 'Customers', perm: 'customers.manage' },
     ],
   },
   {
     section: 'Operations',
     items: [
-      { to: '/ops/verify', label: 'COD verification', perm: 'orders.verify' },
-      { to: '/ops/packing', label: 'Packing', perm: 'ops.packing' },
-      { to: '/ops/delivery', label: 'Dispatch & delivery', perm: 'ops.dispatch' },
-      { to: '/ops/receiving', label: 'Returned goods', perm: 'ops.packing' },
+      { to: '/admin/ops/verify', label: 'COD verification', perm: 'orders.verify' },
+      { to: '/admin/ops/packing', label: 'Packing', perm: 'ops.packing' },
+      { to: '/admin/ops/delivery', label: 'Dispatch & delivery', perm: 'ops.dispatch' },
+      { to: '/admin/ops/receiving', label: 'Returned goods', perm: 'ops.packing' },
     ],
   },
   {
     section: 'Inventory & catalog',
     items: [
-      { to: '/inventory', label: 'Stock', perm: 'inventory.view' },
-      { to: '/inventory/movements', label: 'Stock movements', perm: 'inventory.view' },
-      { to: '/products', label: 'Products', perm: 'catalog.edit' },
-      { to: '/categories', label: 'Categories & brands', perm: 'catalog.edit' },
-      { to: '/slides', label: 'Home slider', perm: 'catalog.edit' },
+      { to: '/admin/inventory', label: 'Stock', perm: 'inventory.view' },
+      { to: '/admin/inventory/movements', label: 'Stock movements', perm: 'inventory.view' },
+      { to: '/admin/products', label: 'Products', perm: 'catalog.edit' },
+      { to: '/admin/categories', label: 'Categories & brands', perm: 'catalog.edit' },
+      { to: '/admin/slides', label: 'Home slider', perm: 'catalog.edit' },
     ],
   },
   {
     section: 'Finance',
     items: [
-      { to: '/finance/refunds', label: 'Refunds', perm: 'refunds.initiate' },
-      { to: '/finance/cod', label: 'COD settlement', perm: 'cod.settle' },
+      { to: '/admin/finance/refunds', label: 'Refunds', perm: 'refunds.initiate' },
+      { to: '/admin/finance/cod', label: 'COD settlement', perm: 'cod.settle' },
     ],
   },
   {
     section: 'Control',
     items: [
-      { to: '/approvals', label: 'Approvals', perm: 'dashboard' },
-      { to: '/reports/sla', label: 'Delivery deadlines', perm: 'reports' },
-      { to: '/audit', label: 'Audit log', perm: 'audit' },
-      { to: '/staff', label: 'Staff accounts', perm: 'staff.manage' },
+      { to: '/admin/approvals', label: 'Approvals', perm: 'dashboard' },
+      { to: '/admin/reports/sla', label: 'Delivery deadlines', perm: 'reports' },
+      { to: '/admin/audit', label: 'Audit log', perm: 'audit' },
+      { to: '/admin/staff', label: 'Staff accounts', perm: 'staff.manage' },
     ],
   },
 ]
@@ -85,7 +85,7 @@ export function Shell() {
                   <NavLink
                     key={i.to}
                     to={i.to}
-                    end={i.to === '/' || i.to === '/inventory'}
+                    end={i.to === '/admin' || i.to === '/admin/inventory'}
                     className={({ isActive }) => `block rounded-md px-2 py-1.5 ${isActive ? 'bg-white/10 font-semibold text-white shadow-[inset_3px_0_0_var(--color-brand-400)]' : 'hover:bg-white/5 hover:text-white'}`}
                   >
                     {i.label}
@@ -102,7 +102,7 @@ export function Shell() {
           <span className="rounded bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800">Demo data</span>
           <span className="text-xs text-slate-500">Warehouse: Dhaka Central (Tejgaon)</span>
           <div className="ml-auto flex items-center gap-3 text-sm">
-            <a href={import.meta.env.BASE_URL.replace(/admin\/$/, '')} target="_blank" rel="noreferrer" className="text-slate-500 hover:text-brand-700">
+            <a href={import.meta.env.BASE_URL} target="_blank" rel="noreferrer" className="text-slate-500 hover:text-brand-700">
               Open storefront ↗
             </a>
             <span className="text-right leading-tight">
@@ -117,7 +117,7 @@ export function Shell() {
               className="btn-outline"
               onClick={async () => {
                 await signOut()
-                navigate('/login')
+                navigate('/admin/login')
               }}
             >
               Sign out

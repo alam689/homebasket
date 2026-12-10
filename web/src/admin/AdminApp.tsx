@@ -1,4 +1,4 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { RequirePerm, Shell } from './components/Shell'
 import { Spinner } from './components/ui'
 import { Approvals, AuditLog, Customers, SlaReport } from './pages/Control'
@@ -18,23 +18,35 @@ import Slides from './pages/Slides'
 import { SessionProvider, useSession } from './state/session'
 import { ToastProvider } from './state/toast'
 import type { Permission } from '@hb/shared'
-import type { ReactElement } from 'react'
+import { useEffect, type ReactElement } from 'react'
 
 function Guarded() {
   const { staff, ready } = useSession()
   if (!ready) return <Spinner />
-  if (!staff) return <Navigate to="/login" replace />
+  if (!staff) return <Navigate to="/admin/login" replace />
   if (staff.mustChangePassword) return <ForcedPasswordChange />
   return <Shell />
 }
 
 const p = (perm: Permission, el: ReactElement) => <RequirePerm perm={perm}>{el}</RequirePerm>
 
-export default function App() {
+/**
+ * The admin panel, mounted by the site's router at /admin/*. Loaded on demand, so shoppers do
+ * not download it. Its routes below are relative to /admin; its links use full /admin/... paths.
+ */
+export default function AdminApp() {
+  useEffect(() => {
+    const before = document.title
+    document.title = 'Homebusket Admin'
+    return () => {
+      document.title = before
+    }
+  }, [])
   return (
-    <ToastProvider>
-      <SessionProvider>
-        <BrowserRouter basename={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+    <div className="hb-admin min-h-screen bg-slate-100 text-slate-800">
+      <meta name="robots" content="noindex" />
+      <ToastProvider>
+        <SessionProvider>
           <Routes>
             <Route path="login" element={<Login />} />
             <Route element={<Guarded />}>
@@ -58,11 +70,11 @@ export default function App() {
               <Route path="approvals" element={p('dashboard', <Approvals />)} />
               <Route path="reports/sla" element={p('reports', <SlaReport />)} />
               <Route path="audit" element={p('audit', <AuditLog />)} />
-              <Route path="*" element={<Navigate to="/" replace />} />
+              <Route path="*" element={<Navigate to="/admin" replace />} />
             </Route>
           </Routes>
-        </BrowserRouter>
-      </SessionProvider>
-    </ToastProvider>
+        </SessionProvider>
+      </ToastProvider>
+    </div>
   )
 }

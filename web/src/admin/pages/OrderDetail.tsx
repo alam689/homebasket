@@ -23,7 +23,7 @@ export default function OrderDetail() {
     <div className="space-y-4">
       <PageHeader
         title={o.number}
-        sub={<>Placed {dt(o.createdAt)} · <Link to="/orders" className="underline">All orders</Link></>}
+        sub={<>Placed {dt(o.createdAt)} · <Link to="/admin/orders" className="underline">All orders</Link></>}
         actions={<OrderActionBar order={o} onDone={reload} />}
       />
 

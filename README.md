@@ -2,8 +2,7 @@
 
 | Folder | What it is | Dev URL |
 | --- | --- | --- |
-| `storefront/` | Customer web store (React, Bangla/English) | http://localhost:5173 |
-| `admin/` | Admin panel, including the Operations section for packing, dispatch and delivery | http://localhost:5173/admin/ |
+| `web/` | One React app: the customer store (Bangla/English) at `/`, and the admin panel, including the Operations section for packing, dispatch and delivery, at `/admin` (code in `web/src/admin/`) | http://localhost:5173 and http://localhost:5173/admin/ |
 | `shared/` | Types, catalog and location seed data, money and search helpers, and the business logic (`customerApi`, `adminApi`) | — |
 | `server/` | API server: runs the shared business logic against PostgreSQL | http://localhost:4000/api |
 
@@ -15,11 +14,10 @@ cp .env.example .env    # then put your Postgres password in .env
 npm run dev
 ```
 
-With a `.env` file, `npm run dev` starts three servers:
+With a `.env` file, `npm run dev` starts two servers:
 
 - the API server on port 4000. On first start it creates the `homebasket` database and its tables, and loads the sample data.
-- the storefront on port 5173. It forwards `/admin` to the admin app and `/api` to the API server.
-- the admin app on port 5180.
+- the web app on port 5173. It forwards `/api` to the API server.
 
 The apps then keep all data in PostgreSQL. Every browser sees the same orders, stock and catalog.
 
@@ -31,14 +29,14 @@ Without a `.env` file, or with `npm run dev:mock`, there is no server: the data 
 
 ## Deploy (GitHub Pages)
 
-Every push to `main` runs `.github/workflows/pages.yml`. It builds both apps with `BASE_PATH=/<repo>/` and publishes:
+Every push to `main` runs `.github/workflows/pages.yml`. It builds the web app with `BASE_PATH=/<repo>/` and publishes:
 
-- storefront: `https://alam689.github.io/homebasket/`
+- store: `https://alam689.github.io/homebasket/`
 - admin: `https://alam689.github.io/homebasket/admin/`
 
 One-time setup: in the repository, open **Settings → Pages** and set **Source** to **GitHub Actions**.
 
-GitHub Pages has no single-page-app fallback. `pages/404.html` stores the requested path and loads the right app, and each app's `index.html` restores the path, so deep links and refreshes work.
+GitHub Pages has no single-page-app fallback. `pages/404.html` stores the requested path and loads the app, and `index.html` restores the path, so deep links and refreshes work.
 
 To build the Pages version locally, set `BASE_PATH` (in Git Bash, prefix with `MSYS_NO_PATHCONV=1` so the path is not rewritten), then run `npm run build`.
 

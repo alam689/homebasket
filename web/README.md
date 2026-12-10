@@ -1,6 +1,10 @@
-# Homebusket Storefront
+# Homebusket web app
 
-Customer web storefront for Homebusket, built with React 19, TypeScript, Vite and Tailwind CSS v4.
+The Homebusket store and admin panel in one app, built with React 19, React Router, TypeScript, Vite and Tailwind CSS v4.
+
+- `src/App.tsx` is the router: `/admin/*` is the admin panel (`src/admin/`), every other path is the store (`src/StoreApp.tsx`).
+- The admin panel loads on demand, so shoppers do not download it.
+- Both share `src/index.css`. Admin's root element has the `hb-admin` class, which makes buttons, inputs and cards more compact.
 
 The NestJS API is not built yet. The app runs against the in-browser mock backend in `../shared/src/` (see the root README), persisted in `localStorage`. The mock enforces the rules agreed in *HomeBasket SRS v1.0 Review*, so the UI is built against the intended behaviour.
 
@@ -12,7 +16,7 @@ npm run dev      # http://localhost:5173
 npm run build    # type-check and production build
 ```
 
-Run both apps from the repository root with `npm run dev`. Use the "Reset demo" link in the top bar to clear all demo data.
+From the repository root, `npm run dev` also starts the API server when `.env` exists. Use the "Reset demo" link in the top bar to clear all demo data.
 
 ## SRS review decisions applied
 
