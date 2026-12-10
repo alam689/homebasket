@@ -39,6 +39,7 @@ const NAV: { section: string; items: Item[] }[] = [
       { to: '/inventory/movements', label: 'Stock movements', perm: 'inventory.view' },
       { to: '/products', label: 'Products', perm: 'catalog.edit' },
       { to: '/categories', label: 'Categories & brands', perm: 'catalog.edit' },
+      { to: '/slides', label: 'Home slider', perm: 'catalog.edit' },
     ],
   },
   {

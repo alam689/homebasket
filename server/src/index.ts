@@ -129,6 +129,8 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 await migrate()
 await loadFromDb()
 await ensureFirstPassword()
+// Save what load() filled in or upgraded (new collections, data fixes) right away.
+await persist()
 
 createServer((req, res) => {
   handle(req, res).catch((e: unknown) => {

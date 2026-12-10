@@ -1,12 +1,16 @@
 import { Link } from 'react-router-dom'
+import { api } from '../api'
+import { HeroSlider } from '../components/HeroSlider'
 import { ProductGrid } from '../components/ProductCard'
 import { CategoryIcon, Spinner } from '../components/ui'
 import { useI18n } from '../lib/i18n'
+import { useAsync } from '../lib/useAsync'
 import { useCatalog } from '../state/catalog'
 
 export default function Home() {
   const { t, L } = useI18n()
   const { categories, products, loading } = useCatalog()
+  const { data: slides } = useAsync(() => api.slides(), [])
   if (loading && !products.length) return <Spinner />
 
   const deals = products.filter((p) => p.variants.some((v) => v.mrpPaisa)).slice(0, 10)
@@ -15,6 +19,12 @@ export default function Home() {
   return (
     <div className="space-y-10">
       <div>
+        {/* Slides from admin (Home slider); the standard banner when none is shown. */}
+        {!slides ? (
+          <div aria-hidden className="h-[24rem] rounded-3xl bg-navy-900 sm:h-[28rem] lg:h-[32rem]" />
+        ) : slides.length ? (
+          <HeroSlider slides={slides} />
+        ) : (
         <section className="relative overflow-hidden rounded-3xl bg-linear-to-b from-navy-900 via-navy-700 to-[#4aa8dd] px-6 pt-12 pb-24 text-center text-white sm:px-10 sm:pt-16 sm:pb-28">
           <div aria-hidden className="pointer-events-none absolute -top-24 left-1/2 h-64 w-[36rem] -translate-x-1/2 rounded-full bg-brand-400/15 blur-3xl" />
           <div className="relative mx-auto max-w-2xl space-y-5">
@@ -38,6 +48,7 @@ export default function Home() {
           </div>
           <div aria-hidden className="absolute inset-x-0 -bottom-px h-14 rounded-t-[50%] bg-slate-50" />
         </section>
+        )}
 
         <section className="relative z-10 -mt-12 grid gap-3 px-3 text-sm sm:grid-cols-3 sm:px-8">
           {(['home.usp.delivery', 'home.usp.pay', 'home.usp.return'] as const).map((k, i) => (

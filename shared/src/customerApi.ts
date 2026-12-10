@@ -77,6 +77,9 @@ function startPrepaid(db: Db, id: string, method: 'BKASH' | 'CARD'): Order {
 }
 
 export const customerApi = {
+  /** Home page slider: the shown slides, in order. */
+  slides: () => call(() => tx((db) => db.slides.filter((s) => s.active))),
+
   catalog: () => call(() => tx((db) => ({ categories: db.categories, brands: db.brands, products: productViews(db) }))),
 
   quote: (lines: CartLine[], zoneId?: string, coupon?: string) => call(() => tx((db) => computeQuote(db, lines, zoneId, coupon))),

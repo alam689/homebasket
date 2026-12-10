@@ -10,6 +10,7 @@
  *  - weighted-average cost is the valuation method
  *  - money as integer paisa
  */
+import { seedSlides } from './data/slides'
 import { brands as seedBrands, categories as seedCategories, products as seedProducts, seedStock } from './data/catalog'
 import { productPhotos } from './media'
 import { DEMO_PASSWORD_HASH, OLD_DEMO_PASSWORD_HASH } from './password'
@@ -34,6 +35,7 @@ import {
   type Quote,
   type Refund,
   type ReturnRequest,
+  type Slide,
   type StaffRecord,
   type StockMovement,
   type StockRow,
@@ -48,6 +50,8 @@ export const DAY = 86_400_000
 export interface Db {
   categories: Category[]
   brands: Brand[]
+  /** Home page slider, in display order. */
+  slides: Slide[]
   products: Product[]
   stock: Record<string, StockRow>
   movements: StockMovement[]
@@ -81,6 +85,7 @@ function load(): Db {
     // Stores saved before categories and brands moved into the database.
     db.categories ??= structuredClone(seedCategories)
     db.brands ??= structuredClone(seedBrands)
+    db.slides ??= seedSlides()
     db.cards ??= {}
     // Demo stores saved before staff passwords existed.
     if (runtime.demo) for (const s of db.staff) if (!s.passwordHash || s.passwordHash === OLD_DEMO_PASSWORD_HASH) s.passwordHash = DEMO_PASSWORD_HASH
@@ -429,6 +434,7 @@ function seed(): Db {
   const db: Db = {
     categories: structuredClone(seedCategories),
     brands: structuredClone(seedBrands),
+    slides: seedSlides(),
     products,
     stock,
     movements,

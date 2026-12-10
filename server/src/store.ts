@@ -16,6 +16,7 @@ import pg from 'pg'
 const LISTS = {
   categories: `slug text generated always as (data->>'slug') stored`,
   brands: ``,
+  slides: `active boolean generated always as ((data->>'active')::boolean) stored`,
   products: `slug text generated always as (data->>'slug') stored,
     category_id text generated always as (data->>'categoryId') stored,
     brand_id text generated always as (data->>'brandId') stored,
@@ -69,6 +70,12 @@ const table = (name: string) => `hb_${name.replace(/[A-Z]/g, (c) => `_${c.toLowe
 
 export const pool = new pg.Pool({ max: 4 })
 
+/**
+ * Tables that migrate() just created in a database that already had data. Their collection is
+ * left out when loading, so the shared load() fills it with its starting data (e.g. slides).
+ */
+const createdNow = new Set<string>()
+
 /** Create the database (if missing) and the tables. */
 export async function migrate() {
   const dbName = process.env.PGDATABASE ?? 'homebasket'
@@ -104,6 +111,10 @@ export async function migrate() {
     `create index if not exists hb_orders_customer on hb_orders (customer_mobile)`,
     `create index if not exists hb_movements_variant on hb_movements (variant_id)`,
   ]
+  for (const n of [...listNames, ...mapNames]) {
+    const { rows } = await pool.query<{ t: string | null }>('select to_regclass($1) as t', [table(n)])
+    if (!rows[0].t) createdNow.add(n)
+  }
   for (const s of sql) await pool.query(s)
 }
 
@@ -118,6 +129,9 @@ let lastMeta = new Map<string, string>()
 
 /** Read everything from Postgres into memory. Leaves memory null for an empty database. */
 export async function loadFromDb() {
+  // Only the first load after creating them: later loads (e.g. after a failed write) read the rows.
+  const skip = new Set(createdNow)
+  createdNow.clear()
   lastLists = new Map()
   lastMaps = new Map()
   lastMeta = new Map()
@@ -132,11 +146,13 @@ export async function loadFromDb() {
     lastMeta.set(r.key, JSON.stringify(r.data))
   }
   for (const n of listNames) {
+    if (skip.has(n)) continue
     const { rows } = await pool.query<{ id: string; ord: number; data: unknown }>(`select id, ord, data from ${table(n)} order by ord`)
     db[n] = rows.map((r) => r.data)
     lastLists.set(n, new Map(rows.map((r) => [r.id, { ord: r.ord, json: JSON.stringify(r.data) }])))
   }
   for (const n of mapNames) {
+    if (skip.has(n)) continue
     const { rows } = await pool.query<{ key: string; data: unknown }>(`select key, data from ${table(n)}`)
     db[n] = Object.fromEntries(rows.map((r) => [r.key, r.data]))
     lastMaps.set(n, new Map(rows.map((r) => [r.key, JSON.stringify(r.data)])))

@@ -14,6 +14,7 @@ import Returns from './pages/Returns'
 import { ForcedPasswordChange } from './pages/Account'
 import StaffAccounts from './pages/StaffAccounts'
 import Taxonomy from './pages/Taxonomy'
+import Slides from './pages/Slides'
 import { SessionProvider, useSession } from './state/session'
 import { ToastProvider } from './state/toast'
 import type { Permission } from '@hb/shared'
@@ -50,6 +51,7 @@ export default function App() {
               <Route path="inventory/movements" element={p('inventory.view', <Movements />)} />
               <Route path="products" element={p('catalog.edit', <Products />)} />
               <Route path="categories" element={p('catalog.edit', <Taxonomy />)} />
+              <Route path="slides" element={p('catalog.edit', <Slides />)} />
               <Route path="staff" element={p('staff.manage', <StaffAccounts />)} />
               <Route path="finance/refunds" element={p('refunds.initiate', <Refunds />)} />
               <Route path="finance/cod" element={p('cod.settle', <CodSettlement />)} />

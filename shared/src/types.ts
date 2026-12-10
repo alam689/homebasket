@@ -11,6 +11,19 @@ export interface Localized {
   bn: string
 }
 
+/** A home page slider image with its text and link. */
+export interface Slide {
+  id: string
+  /** A path under the storefront root (slides/dates.jpg) or an uploaded image (data URL). */
+  image: string
+  title: Localized
+  subtitle: Localized
+  /** Where the slide's button goes, e.g. /c/groceries. Empty: no button. */
+  link: string
+  /** Hidden slides stay in the list but are not shown on the home page. */
+  active: boolean
+}
+
 export interface Category {
   id: string
   slug: string

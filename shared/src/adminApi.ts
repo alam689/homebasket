@@ -39,6 +39,7 @@ import {
   type ProductView,
   type Refund,
   type Role,
+  type Slide,
   type Staff,
   type StaffAccount,
   type StaffInput,
@@ -847,6 +848,70 @@ export const adminApi = {
         if (n) throw new ApiError('IN_USE', `${n} product(s) use ${b.name.en}. Move them to another brand first.`)
         db.brands = db.brands.filter((x) => x.id !== id)
         audit(db, s.id, 'brand.deleted', 'brand', id, b.name.en)
+      }),
+    ),
+
+  /** Every slide, hidden ones too, in display order. */
+  slides: () =>
+    call(() =>
+      tx((db) => {
+        requireStaff(db, 'catalog.edit')
+        return db.slides
+      }),
+    ),
+
+  /** Create a slide (empty id) or update one. A new slide goes last. */
+  saveSlide: (input: Slide) =>
+    call(() =>
+      tx((db) => {
+        const s = requireStaff(db, 'catalog.edit')
+        const title = { en: input.title.en.trim(), bn: input.title.bn.trim() }
+        const subtitle = { en: input.subtitle.en.trim(), bn: input.subtitle.bn.trim() }
+        const sl: Slide = {
+          id: input.id,
+          image: input.image.trim(),
+          // Bangla falls back to English, so a slide never shows an empty line.
+          title: { en: title.en, bn: title.bn || title.en },
+          subtitle: { en: subtitle.en, bn: subtitle.bn || subtitle.en },
+          link: input.link.trim(),
+          active: !!input.active,
+        }
+        if (!sl.image) throw new ApiError('IMAGE', 'Upload an image for the slide.')
+        if (sl.image.startsWith('data:') && sl.image.length > 1_500_000) throw new ApiError('IMAGE', 'Slide image is too large. Use one under 1 MB.')
+        if (!sl.title.en) throw new ApiError('TITLE', 'Enter a title in English.')
+        if (sl.link && !/^(\/|https?:\/\/)/.test(sl.link)) throw new ApiError('LINK', 'The link must start with / (a page in this shop) or https://.')
+        const i = db.slides.findIndex((x) => x.id === sl.id)
+        if (i < 0) {
+          sl.id = nextId(db, 'sl')
+          db.slides.push(sl)
+          audit(db, s.id, 'slide.created', 'slide', sl.id, sl.title.en)
+        } else {
+          db.slides[i] = sl
+          audit(db, s.id, 'slide.updated', 'slide', sl.id, sl.title.en)
+        }
+        return sl
+      }),
+    ),
+
+  moveSlide: (id: string, dir: -1 | 1) =>
+    call(() =>
+      tx((db) => {
+        requireStaff(db, 'catalog.edit')
+        const i = db.slides.findIndex((x) => x.id === id)
+        const j = i + dir
+        if (i < 0 || j < 0 || j >= db.slides.length) return
+        ;[db.slides[i], db.slides[j]] = [db.slides[j], db.slides[i]]
+      }),
+    ),
+
+  deleteSlide: (id: string) =>
+    call(() =>
+      tx((db) => {
+        const s = requireStaff(db, 'catalog.edit')
+        const sl = db.slides.find((x) => x.id === id)
+        if (!sl) throw new ApiError('NOT_FOUND', 'Slide not found.')
+        db.slides = db.slides.filter((x) => x.id !== id)
+        audit(db, s.id, 'slide.deleted', 'slide', id, sl.title.en)
       }),
     ),
 
