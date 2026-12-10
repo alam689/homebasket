@@ -1,7 +1,7 @@
 import { customerApi, DEMO_PASSWORD, usingServer } from '@hb/shared'
 import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Alert, ConfirmDialog } from '../components/ui'
+import { Alert, ConfirmDialog, PasswordInput } from '../components/ui'
 import { BrandMark } from '../components/BrandMark'
 import { useSession } from '../state/session'
 
@@ -55,7 +55,7 @@ export default function Login() {
           </label>
           <label className="block">
             <span className="label">Password</span>
-            <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+            <PasswordInput autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </label>
           {error && <Alert tone="error">{error}</Alert>}
           <button className="btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>

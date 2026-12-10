@@ -1,6 +1,6 @@
 import { adminApi, PASSWORD_MIN, passwordProblem } from '@hb/shared'
 import { useState, type FormEvent } from 'react'
-import { Alert, Modal } from '../components/ui'
+import { Alert, Modal, PasswordInput } from '../components/ui'
 import { BrandMark } from '../components/BrandMark'
 import { useSession } from '../state/session'
 import { useToast } from '../state/toast'
@@ -36,15 +36,15 @@ function PasswordForm({ onDone, onCancel, forced }: { onDone: () => void; onCanc
     <form onSubmit={submit} className="space-y-3 text-sm">
       <label className="block">
         <span className="label">{forced ? 'Temporary password' : 'Current password'}</span>
-        <input className="input" type="password" autoComplete="current-password" required autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} />
+        <PasswordInput autoComplete="current-password" required autoFocus value={current} onChange={(e) => setCurrent(e.target.value)} />
       </label>
       <label className="block">
         <span className="label">New password (at least {PASSWORD_MIN} characters)</span>
-        <input className="input" type="password" autoComplete="new-password" required minLength={PASSWORD_MIN} value={next} onChange={(e) => setNext(e.target.value)} />
+        <PasswordInput autoComplete="new-password" required minLength={PASSWORD_MIN} value={next} onChange={(e) => setNext(e.target.value)} />
       </label>
       <label className="block">
         <span className="label">New password again</span>
-        <input className="input" type="password" autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} />
+        <PasswordInput autoComplete="new-password" required value={again} onChange={(e) => setAgain(e.target.value)} />
       </label>
       {error && <Alert tone="error">{error}</Alert>}
       <p className="text-xs text-slate-500">Your other signed-in devices will be signed out.</p>

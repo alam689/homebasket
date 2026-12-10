@@ -1,5 +1,5 @@
 import { photoUrl, slaState, type Order, type OrderStatus, type PaymentStatus, type SlaState } from '@hb/shared'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useToast } from '../state/toast'
 
@@ -249,5 +249,19 @@ export function Thumb({ image, photo, bg, size = 'sm' }: { image: string; photo?
     <span className={`mr-2 inline-flex shrink-0 items-center justify-center overflow-hidden rounded align-middle ${cls}`} style={{ background: bg }} aria-hidden>
       {photo ? <img src={photoUrl(photo)} alt="" className="h-full w-full bg-white object-cover" /> : image}
     </span>
+  )
+}
+
+/** A password field with a Show/Hide button, so the person can check what they typed. */
+export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const [shown, setShown] = useState(false)
+  return (
+    <div className="relative">
+      <input {...props} type={shown ? 'text' : 'password'} className={`input pr-16 ${props.className ?? ''}`} />
+      <button type="button" className="absolute inset-y-0 right-0 px-3 text-xs font-semibold text-navy-700 hover:text-navy-900"
+        aria-label={shown ? 'Hide password' : 'Show password'} aria-pressed={shown} onClick={() => setShown(!shown)}>
+        {shown ? 'Hide' : 'Show'}
+      </button>
+    </div>
   )
 }
