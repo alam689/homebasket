@@ -1,4 +1,4 @@
-# HomeBasket frontends
+# Homebusket frontends
 
 | Folder | What it is | Dev URL |
 | --- | --- | --- |

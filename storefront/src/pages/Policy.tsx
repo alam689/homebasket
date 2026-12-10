@@ -36,7 +36,7 @@ const POLICIES: Record<string, { title: MessageKey; bn: string[]; en: string[] }
       'Damaged, wrong, expired or poor-quality items can be returned within 7 days of delivery.',
       'Unworn clothing and footwear with tags can be exchanged for another size or returned within 7 days.',
       'After inspection, we refund to the original payment method (bKash, or bank/mobile banking).',
-      'HomeBasket bears any refund charge. Nothing is deducted from the customer.',
+      'Homebusket bears any refund charge. Nothing is deducted from the customer.',
       'If you cancel before dispatch, we refund the full prepaid amount.',
     ],
   },

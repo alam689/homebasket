@@ -16,7 +16,7 @@ export const categories: Category[] = [
 ]
 
 export const brands: Brand[] = [
-  { id: 'b-hb', name: { en: 'HomeBasket Fresh', bn: 'হোমবাস্কেট ফ্রেশ' } },
+  { id: 'b-hb', name: { en: 'Homebusket Fresh', bn: 'হোমবাস্কেট ফ্রেশ' } },
   { id: 'b-chashi', name: { en: 'Chashi', bn: 'চাষী' } },
   { id: 'b-teer', name: { en: 'Teer', bn: 'তীর' } },
   { id: 'b-radhuni', name: { en: 'Radhuni', bn: 'রাঁধুনী' } },

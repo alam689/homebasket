@@ -364,12 +364,12 @@ export function deliverAll(o: Order, note: string, proof: 'OTP' | 'PHOTO', at = 
 // ---------- seed ----------
 
 const STAFF: Staff[] = [
-  { id: 'st-admin', name: 'Farhana Akter', email: 'admin@homebasket.test', role: 'SUPER_ADMIN', warehouseId: 'wh-tejgaon' },
-  { id: 'st-manager', name: 'Rahim Uddin', email: 'manager@homebasket.test', role: 'MANAGER', warehouseId: 'wh-tejgaon' },
-  { id: 'st-warehouse', name: 'Karim Hossain', email: 'warehouse@homebasket.test', role: 'WAREHOUSE', warehouseId: 'wh-tejgaon' },
-  { id: 'st-dispatch', name: 'Sumon Das', email: 'dispatch@homebasket.test', role: 'DISPATCH', warehouseId: 'wh-tejgaon' },
-  { id: 'st-finance', name: 'Nusrat Jahan', email: 'finance@homebasket.test', role: 'FINANCE', warehouseId: 'wh-tejgaon' },
-  { id: 'st-support', name: 'Tania Rahman', email: 'support@homebasket.test', role: 'SUPPORT', warehouseId: 'wh-tejgaon' },
+  { id: 'st-admin', name: 'Farhana Akter', email: 'admin@homebusket.test', role: 'SUPER_ADMIN', warehouseId: 'wh-tejgaon' },
+  { id: 'st-manager', name: 'Rahim Uddin', email: 'manager@homebusket.test', role: 'MANAGER', warehouseId: 'wh-tejgaon' },
+  { id: 'st-warehouse', name: 'Karim Hossain', email: 'warehouse@homebusket.test', role: 'WAREHOUSE', warehouseId: 'wh-tejgaon' },
+  { id: 'st-dispatch', name: 'Sumon Das', email: 'dispatch@homebusket.test', role: 'DISPATCH', warehouseId: 'wh-tejgaon' },
+  { id: 'st-finance', name: 'Nusrat Jahan', email: 'finance@homebusket.test', role: 'FINANCE', warehouseId: 'wh-tejgaon' },
+  { id: 'st-support', name: 'Tania Rahman', email: 'support@homebusket.test', role: 'SUPPORT', warehouseId: 'wh-tejgaon' },
 ]
 
 const DEMO_CUSTOMERS: { mobile: string; name: string; areaId: string; upazilaId: string; districtId: string; divisionId: string; line: string }[] = [

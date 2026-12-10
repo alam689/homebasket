@@ -21,7 +21,7 @@ export function Refunds() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title="Refunds" sub="Finance initiates; a different person approves under Approvals. HomeBasket bears any refund charge." />
+      <PageHeader title="Refunds" sub="Finance initiates; a different person approves under Approvals. Homebusket bears any refund charge." />
       <section>
         <h2 className="mb-2 text-sm font-semibold">Refunds due</h2>
         <div className="card overflow-x-auto">

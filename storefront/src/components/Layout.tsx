@@ -6,14 +6,13 @@ import { useAuth } from '../state/auth'
 import { useCart } from '../state/cart'
 import { useCatalog } from '../state/catalog'
 import { useWishlist } from '../state/wishlist'
+import { BrandMark } from './BrandMark'
 
 function Logo({ light = false }: { light?: boolean }) {
   return (
-    <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="HomeBasket home">
-      <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-8 w-8" />
-      <span className={`text-lg font-extrabold tracking-tight ${light ? 'text-white' : 'text-navy-900'}`}>
-        Home<span className="text-gradient">Basket</span>
-      </span>
+    <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="Homebusket home">
+      <BrandMark className={`h-8 w-10 ${light ? 'text-white' : 'text-logo'}`} />
+      <span className={`font-brand text-xl font-semibold ${light ? 'text-white' : 'text-logo-ink'}`}>Homebusket</span>
     </Link>
   )
 }

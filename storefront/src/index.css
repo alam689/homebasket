@@ -3,6 +3,10 @@
 @theme {
   --font-sans: "Inter", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Homebusket logo colours (sampled from the brand logo) */
+  --color-logo: #1d5664;
+  --color-logo-ink: #0c3138;
+  --font-brand: "Source Serif 4", Georgia, serif;
   /* Navy: primary surface + action colour */
   --color-navy-50: #eef3fb;
   --color-navy-100: #d9e4f5;

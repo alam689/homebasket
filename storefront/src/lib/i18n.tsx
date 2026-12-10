@@ -138,7 +138,7 @@ const en = {
   'pay.REFUND_PENDING': 'Refund pending',
   'pay.REFUNDED': 'Refunded',
   'bkash.title': 'bKash payment (sandbox)',
-  'bkash.merchant': 'Merchant: HomeBasket',
+  'bkash.merchant': 'Merchant: Homebusket',
   'bkash.amount': 'Amount',
   'bkash.wallet': 'bKash account number',
   'bkash.pin': 'PIN',

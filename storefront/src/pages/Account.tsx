@@ -121,7 +121,7 @@ function AccountBody({ customer }: { customer: Customer }) {
               const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }))
               const a = document.createElement('a')
               a.href = url
-              a.download = `homebasket-data-${customer.mobile}.json`
+              a.download = `homebusket-data-${customer.mobile}.json`
               a.click()
               URL.revokeObjectURL(url)
             }}

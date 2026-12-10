@@ -1,6 +1,6 @@
-# HomeBasket Storefront
+# Homebusket Storefront
 
-Customer web storefront for HomeBasket, built with React 19, TypeScript, Vite and Tailwind CSS v4.
+Customer web storefront for Homebusket, built with React 19, TypeScript, Vite and Tailwind CSS v4.
 
 The NestJS API is not built yet. The app runs against the in-browser mock backend in `../shared/src/` (see the root README), persisted in `localStorage`. The mock enforces the rules agreed in *HomeBasket SRS v1.0 Review*, so the UI is built against the intended behaviour.
 

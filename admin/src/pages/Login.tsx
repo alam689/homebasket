@@ -4,6 +4,7 @@ import { Spinner } from '../components/ui'
 import { roleName } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 import { useSession } from '../state/session'
+import { BrandMark } from '../components/BrandMark'
 
 /** Demo sign-in: pick a staff account. Production uses SSO or email + password + 2FA. */
 export default function Login() {
@@ -15,9 +16,9 @@ export default function Login() {
     <div className="flex min-h-screen items-center justify-center bg-linear-to-b from-navy-900 via-navy-700 to-[#4aa8dd] p-4">
       <div className="card w-full max-w-lg p-6">
         <div className="mb-5 flex items-center gap-2">
-          <img src={`${import.meta.env.BASE_URL}favicon.svg`} alt="" className="h-8 w-8" />
+          <BrandMark className="h-9 w-11 text-logo" />
           <div>
-            <h1 className="font-bold">HomeBasket Admin</h1>
+            <h1 className="font-brand text-lg font-semibold text-logo-ink">Homebusket Admin</h1>
             <p className="text-xs text-slate-500">Demo: choose a staff account to see its role-scoped view.</p>
           </div>
         </div>
