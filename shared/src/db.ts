@@ -15,7 +15,25 @@ import { brands as seedBrands, categories as seedCategories, products as seedPro
 import { productPhotos } from './media'
 import { DEMO_PASSWORD_HASH, OLD_DEMO_PASSWORD_HASH } from './password'
 import { runtime } from './runtime'
-import { areas, zoneById } from './data/locations'
+import { areas } from './data/locations'
+import {
+  addMs,
+  cancelOrderFields,
+  codRefusal,
+  codRefusalMessage,
+  confirm,
+  DAY,
+  deliverAll,
+  HELD_STATUSES,
+  HOLD_MINUTES,
+  newOtpCode,
+  now,
+  orderNumber,
+  OTP_TTL_MS,
+  priceTotals,
+  stockToRelease,
+  transition,
+} from './rules'
 import {
   ApiError,
   type Approval,
@@ -28,7 +46,6 @@ import {
   type Customer,
   type MovementType,
   type Order,
-  type OrderStatus,
   type PaymentMethod,
   type Product,
   type ProductView,
@@ -41,11 +58,24 @@ import {
   type StockRow,
 } from './types'
 
-export const HOLD_MINUTES = 15
-export const COD_LIMIT_PAISA = 10_000_00
-export const RETURN_WINDOW_DAYS = 7
-export const MAX_DELIVERY_ATTEMPTS = 3
-export const DAY = 86_400_000
+// Rules shared with the API server live in rules.ts; re-exported here for older imports.
+export {
+  addMs,
+  confirm,
+  COD_LIMIT_PAISA,
+  COUPONS,
+  CUSTOMER_CANCELLABLE,
+  DAY,
+  deliverAll,
+  HELD_STATUSES,
+  HOLD_MINUTES,
+  MAX_DELIVERY_ATTEMPTS,
+  now,
+  orderNumber,
+  RETURN_WINDOW_DAYS,
+  transition,
+  TRANSITIONS,
+} from './rules'
 
 export interface Db {
   categories: Category[]
@@ -74,21 +104,18 @@ export interface Db {
   seq: number
 }
 
-export const now = () => new Date().toISOString()
-export const addMs = (ms: number, from = Date.now()) => new Date(from + ms).toISOString()
-
 // ---------- persistence ----------
 
-function load(): Db {
-  const db = runtime.db.load()
-  if (db) {
+/** Bring a store saved by an older version up to date. The API server uses it when importing old data. */
+export function upgradeDb(db: Db, demo = runtime.demo): Db {
+  {
     // Stores saved before categories and brands moved into the database.
     db.categories ??= structuredClone(seedCategories)
     db.brands ??= structuredClone(seedBrands)
     db.slides ??= seedSlides()
     db.cards ??= {}
     // Demo stores saved before staff passwords existed.
-    if (runtime.demo) for (const s of db.staff) if (!s.passwordHash || s.passwordHash === OLD_DEMO_PASSWORD_HASH) s.passwordHash = DEMO_PASSWORD_HASH
+    if (demo) for (const s of db.staff) if (!s.passwordHash || s.passwordHash === OLD_DEMO_PASSWORD_HASH) s.passwordHash = DEMO_PASSWORD_HASH
     // The COD-blocked demo customer was called "Blocked Buyer", which read like an error in the header.
     const blocked = db.customers['01700000000']
     if (blocked?.name === 'Blocked Buyer') {
@@ -102,6 +129,11 @@ function load(): Db {
     }
     return db
   }
+}
+
+function load(): Db {
+  const db = runtime.db.load()
+  if (db) return upgradeDb(db)
   const fresh = seed()
   runtime.db.save(fresh)
   return fresh
@@ -162,76 +194,27 @@ export function audit(db: Db, by: string, action: string, entity: string, entity
   db.audit.unshift({ id: nextId(db, 'au'), at: now(), by, action, entity, entityId, detail })
 }
 
-// ---------- order state machine ----------
-
-/** Every allowed transition. Who may trigger each is enforced by the API layer. */
-export const TRANSITIONS: Record<OrderStatus, OrderStatus[]> = {
-  AWAITING_PAYMENT: ['CONFIRMED', 'PAYMENT_FAILED', 'AWAITING_VERIFICATION', 'CANCELLED'],
-  PAYMENT_FAILED: ['AWAITING_PAYMENT', 'CONFIRMED', 'AWAITING_VERIFICATION', 'CANCELLED'],
-  AWAITING_VERIFICATION: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['PACKING', 'CANCELLED'],
-  PACKING: ['DISPATCHED', 'CANCELLED'],
-  DISPATCHED: ['OUT_FOR_DELIVERY'],
-  OUT_FOR_DELIVERY: ['DELIVERED', 'PARTIALLY_DELIVERED', 'DELIVERY_FAILED'],
-  DELIVERY_FAILED: ['OUT_FOR_DELIVERY', 'RETURNED_TO_ORIGIN'],
-  DELIVERED: [],
-  PARTIALLY_DELIVERED: [],
-  RETURNED_TO_ORIGIN: [],
-  CANCELLED: [],
-}
-
-export const CUSTOMER_CANCELLABLE: OrderStatus[] = ['AWAITING_PAYMENT', 'PAYMENT_FAILED', 'AWAITING_VERIFICATION', 'CONFIRMED', 'PACKING']
-export const HELD_STATUSES: OrderStatus[] = ['AWAITING_PAYMENT', 'PAYMENT_FAILED', 'AWAITING_VERIFICATION']
-
-export function transition(o: Order, to: OrderStatus, note?: string, at = now()) {
-  if (!TRANSITIONS[o.status].includes(to)) {
-    throw new ApiError('INVALID_TRANSITION', `Order cannot move from ${o.status} to ${to}.`)
-  }
-  o.status = to
-  o.updatedAt = at
-  o.history.push({ status: to, at, note })
-}
-
-/** Units of a line still reserved: ordered minus cancelled. */
-const liveQty = (l: Order['lines'][number]) => l.qty - l.cancelledQty
-
 export function releaseReservation(db: Db, o: Order) {
-  for (const l of o.lines) {
-    const s = db.stock[l.variantId]
-    if (s) s.reserved = Math.max(0, s.reserved - liveQty(l))
+  for (const x of stockToRelease(o)) {
+    const s = db.stock[x.variantId]
+    if (s) s.reserved = Math.max(0, s.reserved - x.qty)
   }
   o.holdExpiresAt = undefined
-}
-
-export function confirm(o: Order, note?: string, at = now()) {
-  transition(o, 'CONFIRMED', note, at)
-  o.holdExpiresAt = undefined
-  const sameCity = zoneById(o.zoneId)?.sameCity ?? false
-  const t = Date.parse(at)
-  o.deliveryDeadline = addMs((sameCity ? 5 : 10) * DAY, t)
-  if (o.paymentStatus === 'PAID') o.handoverDeadline = addMs(2 * DAY, t)
 }
 
 export function cancel(db: Db, o: Order, reason: string) {
-  transition(o, 'CANCELLED', reason)
-  o.cancelReason = reason
+  // Release before the lines are marked cancelled: the release counts the live units.
   releaseReservation(db, o)
-  for (const l of o.lines) l.cancelledQty = l.qty
-  if (o.paymentStatus === 'PAID') {
-    o.paymentStatus = 'REFUND_PENDING'
-    o.refundDuePaisa = o.totalPaisa
-  } else if (o.paymentMethod === 'COD') o.paymentStatus = 'UNPAID'
+  cancelOrderFields(o, reason)
 }
 
 /** Goods leave the warehouse: the reservation becomes a stock deduction. */
 export function deductOnDispatch(db: Db, o: Order, by: string) {
-  for (const l of o.lines) {
-    const q = liveQty(l)
-    if (q <= 0) continue
-    const s = db.stock[l.variantId]
+  for (const { variantId, qty: q } of stockToRelease(o)) {
+    const s = db.stock[variantId]
     s.reserved = Math.max(0, s.reserved - q)
     s.onHand = Math.max(0, s.onHand - q)
-    move(db, l.variantId, 'SALE', -q, by, o.number, s.avgCostPaisa)
+    move(db, variantId, 'SALE', -q, by, o.number, s.avgCostPaisa)
   }
 }
 
@@ -246,11 +229,6 @@ export function sweepExpiredHolds(db: Db) {
 
 // ---------- pricing ----------
 
-export const COUPONS: Record<string, { kind: 'percent' | 'freeDelivery'; value: number; minPaisa: number; capPaisa?: number }> = {
-  WELCOME10: { kind: 'percent', value: 10, minPaisa: 500_00, capPaisa: 100_00 },
-  FREEDEL: { kind: 'freeDelivery', value: 0, minPaisa: 1000_00 },
-}
-
 export function computeQuote(db: Db, lines: CartLine[], zoneId?: string, coupon?: string): Quote {
   const views = productViews(db)
   const out: Quote['lines'] = []
@@ -262,37 +240,16 @@ export function computeQuote(db: Db, lines: CartLine[], zoneId?: string, coupon?
     out.push({ line, product, variant, available: product.available[variant.id] ?? 0 })
     subtotal += variant.pricePaisa * line.qty
   }
-  let delivery = zoneId ? (zoneById(zoneId)?.feePaisa ?? 0) : 0
-  let discount = 0
-  let couponError: string | undefined
-  const code = coupon?.trim().toUpperCase()
-  if (code) {
-    const c = COUPONS[code]
-    if (!c) couponError = 'Invalid coupon code.'
-    else if (subtotal < c.minPaisa) couponError = `Minimum order ৳${c.minPaisa / 100} for this coupon.`
-    else if (c.kind === 'percent') discount = Math.min(Math.floor((subtotal * c.value) / 100), c.capPaisa ?? Infinity)
-    else delivery = 0
-  }
-  return {
-    lines: out,
-    subtotalPaisa: subtotal,
-    discountPaisa: discount,
-    deliveryFeePaisa: delivery,
-    totalPaisa: subtotal - discount + delivery,
-    couponCode: code && !couponError ? code : undefined,
-    couponError,
-  }
+  return { lines: out, ...priceTotals(subtotal, zoneId, coupon) }
 }
 
 export function codAllowed(db: Db, mobile: string, totalPaisa: number): 'COD_BLOCKED' | 'COD_LIMIT' | null {
-  if (db.codBlacklist.includes(mobile)) return 'COD_BLOCKED'
-  if (totalPaisa > COD_LIMIT_PAISA) return 'COD_LIMIT'
-  return null
+  return codRefusal(db.codBlacklist.includes(mobile), totalPaisa)
 }
 
 export function issueOtp(db: Db, key: string): string {
-  const code = String(Math.floor(100000 + Math.random() * 900000))
-  db.otps[key] = { code, expiresAt: Date.now() + 5 * 60_000 }
+  const code = newOtpCode()
+  db.otps[key] = { code, expiresAt: Date.now() + OTP_TTL_MS }
   return code
 }
 
@@ -301,10 +258,6 @@ export function checkOtp(db: Db, key: string, code: string) {
   if (!o || o.expiresAt < Date.now()) throw new ApiError('OTP_EXPIRED', 'The code has expired. Request a new one.')
   if (o.code !== code.trim()) throw new ApiError('OTP_INVALID', 'Incorrect code.')
   delete db.otps[key]
-}
-
-export function orderNumber(seq: number, at = new Date()) {
-  return `HB-${at.toISOString().slice(2, 7).replace('-', '')}-${String(seq).padStart(6, '0')}`
 }
 
 /** Build an order from a quote and reserve its stock. Throws if any line is short. */
@@ -326,7 +279,7 @@ export function createOrder(
   if (args.paymentMethod === 'COD') {
     const why = codAllowed(db, args.customer.mobile, q.totalPaisa)
     if (why) {
-      throw new ApiError(why, why === 'COD_LIMIT' ? 'Cash on delivery is limited to ৳10,000 per order.' : 'Cash on delivery is not available for this account.')
+      throw new ApiError(why, codRefusalMessage(why))
     }
   }
   for (const l of q.lines) db.stock[l.variant.id].reserved += l.line.qty
@@ -375,17 +328,6 @@ export function createOrder(
   return order
 }
 
-/** Mark an out-for-delivery order delivered, in full. */
-export function deliverAll(o: Order, note: string, proof: 'OTP' | 'PHOTO', at = now()) {
-  transition(o, 'DELIVERED', note, at)
-  o.proofOfDelivery = proof
-  for (const l of o.lines) l.deliveredQty = liveQty(l)
-  if (o.paymentMethod === 'COD') {
-    o.paymentStatus = 'COD_WITH_COURIER'
-    o.codCollectedPaisa = o.totalPaisa
-  }
-}
-
 // ---------- seed ----------
 
 const STAFF: StaffRecord[] = [
@@ -416,7 +358,12 @@ function rng(seedN: number) {
   }
 }
 
-function seed(): Db {
+/** Fresh sample data. demo: give staff the shared demo password (browser demo, tests). */
+export function seedDb(demo = runtime.demo): Db {
+  return seed(demo)
+}
+
+function seed(demo = runtime.demo): Db {
   const products = structuredClone(seedProducts)
   const stock: Record<string, StockRow> = {}
   const movements: StockMovement[] = []
@@ -446,7 +393,7 @@ function seed(): Db {
     settlements: [],
     audit: [],
     // The server seeds staff without passwords and sets the super admin's at first start.
-    staff: STAFF.map((s) => (runtime.demo ? { ...s, passwordHash: DEMO_PASSWORD_HASH } : { ...s })),
+    staff: STAFF.map((s) => (demo ? { ...s, passwordHash: DEMO_PASSWORD_HASH } : { ...s })),
     idempotency: {},
     otps: {},
     bkash: {},

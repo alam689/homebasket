@@ -1,8 +1,7 @@
 /**
- * Where the shared business logic keeps its state. In the browser (the GitHub Pages demo) the
- * database is one localStorage document and sessions are localStorage keys. The API server
- * (server/) swaps in a Postgres-backed store and per-request sessions, so the same logic runs
- * there unchanged.
+ * Where the browser-only demo keeps its state: the database is one localStorage document and
+ * sessions are localStorage keys. Tests swap in in-memory stores. (The API server in server/ does
+ * not use this: it has its own tables and runs the shared rules from rules.ts.)
  */
 import type { Db } from './db'
 import { ApiError } from './types'

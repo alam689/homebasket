@@ -35,13 +35,10 @@ import {
   type ReturnReason,
   type ReturnRequest,
 } from './types'
+import { CONSENT_VERSION, deliveredAt, requireMobile } from './rules'
 import { runtime } from './runtime'
 
-export const MOBILE_RE = /^01[3-9]\d{8}$/
-
-function requireMobile(mobile: string) {
-  if (!MOBILE_RE.test(mobile)) throw new ApiError('INVALID_MOBILE', 'Enter a valid 11-digit Bangladeshi mobile number.')
-}
+export { MOBILE_RE } from './rules'
 
 function session(): string | null {
   return runtime.sessions.get('hb.session')
@@ -115,8 +112,8 @@ export const customerApi = {
             name: profile.name.trim() || 'Customer',
             addresses: [],
             consents: [
-              { purpose: 'TERMS', granted: true, at, version: '2026-12' },
-              { purpose: 'MARKETING_SMS', granted: profile.marketingSms, at, version: '2026-12' },
+              { purpose: 'TERMS', granted: true, at, version: CONSENT_VERSION },
+              { purpose: 'MARKETING_SMS', granted: profile.marketingSms, at, version: CONSENT_VERSION },
             ],
           }
           db.customers[mobile] = c
@@ -177,7 +174,7 @@ export const customerApi = {
       tx((db) => {
         const c = requireCustomer(db)
         if (purpose === 'TERMS') throw new ApiError('CONSENT_REQUIRED', 'Terms consent is required for an account.')
-        c.consents.push({ purpose, granted, at: now(), version: '2026-12' })
+        c.consents.push({ purpose, granted, at: now(), version: CONSENT_VERSION })
         return c
       }),
     ),
@@ -370,8 +367,8 @@ export const customerApi = {
       tx((db) => {
         const o = ownOrder(db, orderId)
         if (!['DELIVERED', 'PARTIALLY_DELIVERED'].includes(o.status)) throw new ApiError('NOT_RETURNABLE', 'Only delivered orders can be returned.')
-        const deliveredAt = [...o.history].reverse().find((h) => h.status === 'DELIVERED' || h.status === 'PARTIALLY_DELIVERED')?.at
-        if (deliveredAt && Date.now() - Date.parse(deliveredAt) > RETURN_WINDOW_DAYS * DAY) {
+        const at = deliveredAt(o)
+        if (at && Date.now() - Date.parse(at) > RETURN_WINDOW_DAYS * DAY) {
           throw new ApiError('RETURN_WINDOW', 'The 7-day return window has closed.')
         }
         const picked = items.filter((i) => i.qty > 0)

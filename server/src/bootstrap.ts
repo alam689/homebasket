@@ -1,10 +1,14 @@
 /**
- * Staff passwords on the server. The seed data has none, so on first start the super admin gets
+ * Staff passwords on the server. The sample data has none, so on first start the super admin gets
  * a random one-time password, printed once to the console. `staff-password.ts` sets them by hand.
  */
-import { audit, now, tx } from '../../shared/src/db'
+import { Op, type WhereOptions } from 'sequelize'
 import { hashPassword, randomPassword } from '../../shared/src/password'
-import { persist } from './store'
+import { now } from '../../shared/src/rules'
+import { audit } from './db/ids'
+import { StaffM, type StaffRowDb } from './db/models'
+import { sequelize } from './db/sequelize'
+import { staffChanged } from './domain/staff'
 
 export interface TemporaryPassword {
   name: string
@@ -18,29 +22,24 @@ export interface TemporaryPassword {
  * random one per account. Unlocks the accounts and ends their sessions.
  */
 export async function setTemporaryPasswords(who?: string, password?: string, reason = 'set from the server console'): Promise<TemporaryPassword[]> {
-  const targets = tx((db) =>
-    db.staff
-      .filter((s) => (who === 'all' ? !s.disabled : who ? s.email.toLowerCase() === who.toLowerCase() : s.role === 'SUPER_ADMIN'))
-      .slice(0, who === undefined ? 1 : undefined)
-      .map((s) => ({ id: s.id, name: s.name, email: s.email })),
-  )
+  const where: WhereOptions<StaffRowDb> =
+    who === 'all' ? { disabled: false } : who ? { email: who.trim().toLowerCase() } : { role: 'SUPER_ADMIN' }
+  const targets = await StaffM.findAll({ where, order: [['position', 'ASC']], limit: who === undefined ? 1 : undefined, raw: true })
   const out: (TemporaryPassword & { id: string; hash: string })[] = []
-  for (const t of targets) {
+  for (const s of targets) {
     const pw = password ?? randomPassword()
-    out.push({ ...t, password: pw, hash: await hashPassword(pw) })
+    out.push({ id: s.id, name: s.name, email: s.email, password: pw, hash: await hashPassword(pw) })
   }
-  tx((db) => {
-    for (const t of out) {
-      const s = db.staff.find((x) => x.id === t.id)!
-      s.passwordHash = t.hash
-      s.passwordStamp = now()
-      s.mustChangePassword = true
-      delete s.failedLogins
-      delete s.lockedUntil
-      audit(db, 'system', 'auth.password_set', 'staff', s.id, reason)
+  await sequelize.transaction(async (t) => {
+    for (const s of out) {
+      await StaffM.update(
+        { passwordHash: s.hash, passwordStamp: now(), mustChangePassword: true, failedLogins: 0, lockedUntil: null },
+        { where: { id: s.id }, transaction: t },
+      )
+      await audit(t, 'system', 'auth.password_set', 'staff', s.id, reason)
     }
+    staffChanged(t)
   })
-  await persist()
   return out.map(({ name, email, password }) => ({ name, email, password }))
 }
 
@@ -52,8 +51,7 @@ export function printPasswords(list: TemporaryPassword[], why: string) {
 
 /** First start: no staff member has a password yet, so nobody could sign in. */
 export async function ensureFirstPassword() {
-  const anyPassword = tx((db) => db.staff.some((s) => s.passwordHash))
-  if (anyPassword) return
+  if (await StaffM.count({ where: { passwordHash: { [Op.ne]: null } } })) return
   const list = await setTemporaryPasswords(undefined, undefined, 'first start')
   if (list.length) printPasswords(list, 'No staff account has a password yet. Temporary super admin password (shown only once):')
 }

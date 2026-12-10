@@ -7,12 +7,16 @@
     "dev": "tsx watch --clear-screen=false src/index.ts",
     "start": "tsx src/index.ts",
     "typecheck": "tsc --noEmit",
-    "staff-password": "tsx src/staff-password.ts"
+    "staff-password": "tsx src/staff-password.ts",
+    "test:parity": "tsx test/parity.ts"
   },
   "dependencies": {
-    "pg": "^8.23.1"
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "sequelize": "^6.37.8"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "tsx": "^4.23.15",
