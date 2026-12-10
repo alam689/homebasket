@@ -41,6 +41,7 @@ import {
   type Role,
   type Staff,
   type StaffAccount,
+  type StaffInput,
   type StaffRecord,
 } from './types'
 import { formatMoney } from './money'
@@ -81,13 +82,27 @@ const sessionValue = (s: StaffRecord) => `${s.id}|${s.passwordStamp ?? ''}`
 function sessionStaff(db: Db): StaffRecord | undefined {
   const [id, stamp] = (runtime.sessions.get(SESSION) ?? '').split('|')
   const s = db.staff.find((x) => x.id === id)
-  return s && stamp !== undefined && stamp === (s.passwordStamp ?? '') && s.passwordHash ? s : undefined
+  return s && !s.disabled && stamp !== undefined && stamp === (s.passwordStamp ?? '') && s.passwordHash ? s : undefined
 }
 
 /** Staff as the apps see them: without the password hash and lockout counters. */
 function publicStaff(s: StaffRecord): Staff {
-  const { id, name, email, role, warehouseId, mustChangePassword } = s
-  return { id, name, email, role, warehouseId, ...(mustChangePassword ? { mustChangePassword } : {}) }
+  const { id, name, email, role, warehouseId, mustChangePassword, disabled } = s
+  return { id, name, email, role, warehouseId, ...(mustChangePassword ? { mustChangePassword } : {}), ...(disabled ? { disabled } : {}) }
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const ROLES: Role[] = ['SUPER_ADMIN', 'MANAGER', 'WAREHOUSE', 'DISPATCH', 'FINANCE', 'SUPPORT']
+
+/** Check a staff form: trimmed name and lower-case email, valid role, email not used by anyone else. */
+function cleanStaff(db: Db, input: StaffInput) {
+  const name = input.name.trim()
+  const email = input.email.trim().toLowerCase()
+  if (!name) throw new ApiError('NAME', 'Enter the name.')
+  if (!EMAIL_RE.test(email)) throw new ApiError('EMAIL', 'Enter a valid email address.')
+  if (!ROLES.includes(input.role)) throw new ApiError('ROLE', 'Choose a role.')
+  if (db.staff.some((x) => x.id !== input.id && x.email.toLowerCase() === email)) throw new ApiError('EMAIL', `${email} is already used by another account.`)
+  return { name, email, role: input.role }
 }
 
 const findByEmail = (db: Db, email: string) => db.staff.find((x) => x.email.toLowerCase() === email.trim().toLowerCase())
@@ -260,6 +275,7 @@ export const adminApi = {
           }
           return { error: BAD_LOGIN }
         }
+        if (s.disabled) return { error: 'This account is disabled. Ask the super admin.' }
         delete s.failedLogins
         delete s.lockedUntil
         runtime.sessions.set(SESSION, sessionValue(s))
@@ -328,6 +344,62 @@ export const adminApi = {
    * Give another staff member a temporary password: it unlocks the account, ends their sessions,
    * and they must choose a new password when they sign in. Super admin only.
    */
+  /** Create a staff account with a temporary password, which they change at first sign-in. Super admin only. */
+  createStaff: async (input: StaffInput, temporary: string) => {
+    const problem = passwordProblem(temporary)
+    if (problem) throw new ApiError('WEAK_PASSWORD', problem)
+    const hash = await hashPassword(temporary)
+    return call(() =>
+      tx((db) => {
+        const me = requireStaff(db, 'staff.manage')
+        const v = cleanStaff(db, { ...input, id: '' })
+        const s: StaffRecord = {
+          id: nextId(db, 'st'),
+          ...v,
+          warehouseId: me.warehouseId,
+          passwordHash: hash,
+          passwordStamp: now(),
+          mustChangePassword: true,
+        }
+        db.staff.push(s)
+        audit(db, me.id, 'staff.created', 'staff', s.id, `${s.name} <${s.email}> as ${s.role}`)
+        return publicStaff(s)
+      }),
+    )
+  },
+
+  /**
+   * Edit name, email, role, or disable/enable an account. You cannot change your own role or
+   * disable yourself, and at least one active super admin must remain. Super admin only.
+   */
+  updateStaff: (input: StaffInput) =>
+    call(() =>
+      tx((db) => {
+        const me = requireStaff(db, 'staff.manage')
+        const s = db.staff.find((x) => x.id === input.id)
+        if (!s) throw new ApiError('NOT_FOUND', 'Unknown staff account.')
+        const v = cleanStaff(db, input)
+        const disabled = !!input.disabled
+        if (s.id === me.id && (v.role !== s.role || disabled)) throw new ApiError('OWN_ACCOUNT', 'You cannot change your own role or disable your own account.')
+        const superAdminsLeft = db.staff.filter((x) => (x.id === s.id ? v.role === 'SUPER_ADMIN' && !disabled : x.role === 'SUPER_ADMIN' && !x.disabled)).length
+        if (!superAdminsLeft) throw new ApiError('LAST_SUPER_ADMIN', 'At least one active super admin must remain.')
+        const changes = [
+          v.name !== s.name && `name ${s.name} → ${v.name}`,
+          v.email !== s.email && `email ${s.email} → ${v.email}`,
+          v.role !== s.role && `role ${s.role} → ${v.role}`,
+          disabled !== !!s.disabled && (disabled ? 'disabled' : 'enabled'),
+        ].filter(Boolean)
+        if (!changes.length) return publicStaff(s)
+        // Disabling, or changing the sign-in email, ends their current sessions.
+        if ((disabled && !s.disabled) || v.email !== s.email) s.passwordStamp = now()
+        Object.assign(s, v)
+        if (disabled) s.disabled = true
+        else delete s.disabled
+        audit(db, me.id, 'staff.updated', 'staff', s.id, changes.join('; '))
+        return publicStaff(s)
+      }),
+    ),
+
   setStaffPassword: async (staffId: string, temporary: string) => {
     const problem = passwordProblem(temporary)
     if (problem) throw new ApiError('WEAK_PASSWORD', problem)

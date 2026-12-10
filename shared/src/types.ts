@@ -320,6 +320,18 @@ export interface Staff {
   warehouseId: string
   /** Must set a new password before doing anything else (after a temporary one). */
   mustChangePassword?: boolean
+  /** Disabled accounts cannot sign in. Staff are disabled, never deleted: the audit log refers to them. */
+  disabled?: boolean
+}
+
+/** What the super admin fills in to create or edit a staff account. */
+export interface StaffInput {
+  /** Empty for a new account. */
+  id: string
+  name: string
+  email: string
+  role: Role
+  disabled?: boolean
 }
 
 /** Staff as stored: the sign-in fields never leave the API. */
