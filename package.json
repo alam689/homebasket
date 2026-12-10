@@ -4,6 +4,7 @@
   "scripts": {
     "dev": "node dev.mjs",
     "photos": "node scripts/photos.mjs",
+    "placeholders": "node scripts/placeholders.mjs",
     "build": "node scripts/photos.mjs && npm --prefix storefront run build && npm --prefix admin run build",
     "install:all": "npm --prefix storefront install && npm --prefix admin install"
   }

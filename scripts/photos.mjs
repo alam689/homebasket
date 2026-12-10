@@ -1,7 +1,9 @@
 // Builds shared/src/data/photos.ts from the images in storefront/public/products/.
 //
 // Name files after the product slug: jamdani-saree.jpg is the main photo, jamdani-saree-2.jpg,
-// jamdani-saree-3.jpg ... are extra gallery views. Products without a file keep their emoji.
+// jamdani-saree-3.jpg ... are extra gallery views. A <slug>.svg is a generated placeholder
+// (scripts/placeholders.mjs), used only while the product has no real photo. Products without
+// any file keep their emoji.
 // Run: npm run photos
 import fs from 'node:fs'
 
@@ -12,11 +14,12 @@ const slugs = new Set([...catalog.matchAll(/^\s*p\('([a-z0-9-]+)'/gm)].map((m) =
 
 fs.mkdirSync(dir, { recursive: true })
 const photos = {}
+const placeholders = {}
 const unknown = []
 for (const file of fs.readdirSync(dir).sort()) {
-  const m = /^([a-z0-9-]+?)(?:-(\d+))?\.(jpe?g|png|webp|avif)$/i.exec(file)
+  const m = /^([a-z0-9-]+?)(?:-(\d+))?\.(jpe?g|png|webp|avif|svg)$/i.exec(file)
   if (!m) continue
-  const [, base, n] = m
+  const [, base, n, ext] = m
   // "tangail-saree-2.jpg" is view 2 of tangail-saree, unless a product is literally named that.
   const slug = slugs.has(`${base}-${n}`) ? `${base}-${n}` : base
   const order = slug === base ? Number(n ?? 1) : 1
@@ -24,8 +27,10 @@ for (const file of fs.readdirSync(dir).sort()) {
     unknown.push(file)
     continue
   }
-  ;(photos[slug] ??= []).push([order, `products/${file}`])
+  // SVGs are generated placeholders (npm run placeholders): used only when no real photo exists.
+  ;((ext.toLowerCase() === 'svg' ? placeholders : photos)[slug] ??= []).push([order, `products/${file}`])
 }
+for (const slug of Object.keys(placeholders)) photos[slug] ??= placeholders[slug]
 
 const body = Object.keys(photos)
   .sort()
@@ -40,5 +45,6 @@ ${body}
 }
 `,
 )
-console.log(`photos: ${Object.keys(photos).length} of ${slugs.size} products have photos`)
+const real = Object.keys(photos).filter((s) => !placeholders[s] || photos[s] !== placeholders[s]).length
+console.log(`photos: ${real} of ${slugs.size} products have real photos, ${Object.keys(photos).length - real} use placeholders`)
 if (unknown.length) console.warn(`photos: no product matches ${unknown.join(', ')}`)

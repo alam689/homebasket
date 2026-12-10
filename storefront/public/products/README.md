@@ -5,7 +5,8 @@ Put product photos here, named after the product. Then run `npm run photos` (`np
 - `<file name>.jpg` (or .jpeg, .png, .webp, .avif) is the main photo, used on the product card, cart, checkout, orders and admin.
 - `<file name>-2.jpg`, `<file name>-3.jpg` ... are extra views in the product page gallery.
 - Square photos, about 1000 x 1000 px and under 200 KB, work best. Cards crop to a square.
-- Products without a photo keep their emoji.
+- `<file name>.svg` files are generated placeholders (icon, name and category on the tile colour). Add a real photo with the same name and it replaces the placeholder automatically; you can delete the .svg then. Run `npm run placeholders` to create placeholders for new products (`-- --force` rewrites all of them).
+- Products with no photo and no placeholder keep their emoji.
 
 | File name | Product | Category |
 | --- | --- | --- |
