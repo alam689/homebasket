@@ -84,6 +84,12 @@ function load(): Db {
     db.cards ??= {}
     // Demo stores saved before staff passwords existed.
     if (runtime.demo) for (const s of db.staff) s.passwordHash ??= DEMO_PASSWORD_HASH
+    // The COD-blocked demo customer was called "Blocked Buyer", which read like an error in the header.
+    const blocked = db.customers['01700000000']
+    if (blocked?.name === 'Blocked Buyer') {
+      blocked.name = 'Rafiq (COD blocked)'
+      for (const a of blocked.addresses) if (a.recipientName === 'Blocked Buyer') a.recipientName = blocked.name
+    }
     return db
   }
   const fresh = seed()
@@ -387,7 +393,8 @@ const DEMO_CUSTOMERS: { mobile: string; name: string; areaId: string; upazilaId:
   { mobile: '01911000003', name: 'Shirin Sultana', divisionId: 'dv-dhaka', districtId: 'ds-gazipur', upazilaId: 'up-gazipur-sadar', areaId: 'ar-joydebpur', line: 'Rajbari Road' },
   { mobile: '01611000004', name: 'Tanvir Ahmed', divisionId: 'dv-ctg', districtId: 'ds-ctg', upazilaId: 'up-panchlaish', areaId: 'ar-gec', line: 'CDA Avenue' },
   { mobile: '01511000005', name: 'Nasima Begum', divisionId: 'dv-dhaka', districtId: 'ds-dhaka', upazilaId: 'up-dhanmondi', areaId: 'ar-jigatola', line: 'House 3, Lane 2' },
-  { mobile: '01700000000', name: 'Blocked Buyer', divisionId: 'dv-dhaka', districtId: 'ds-dhaka', upazilaId: 'up-uttara', areaId: 'ar-uttara-7', line: 'Road 5' },
+  // On the COD block list (codBlacklist below), to show checkout without cash on delivery.
+  { mobile: '01700000000', name: 'Rafiq (COD blocked)', divisionId: 'dv-dhaka', districtId: 'ds-dhaka', upazilaId: 'up-uttara', areaId: 'ar-uttara-7', line: 'Road 5' },
 ]
 
 /** Deterministic pseudo-random numbers so every reset gives the same history. */
