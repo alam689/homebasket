@@ -1,7 +1,7 @@
 /**
- * Shared in-browser data store standing in for PostgreSQL behind the NestJS
- * API. The storefront and the admin panel run on the same origin, so both
- * read and write this one localStorage document.
+ * The shop's data model and business rules. Where the data lives is set in
+ * runtime.ts: one localStorage document in the browser demo, or Postgres when
+ * the API server (server/) runs this same code.
  *
  * Rules from the SRS review enforced here:
  *  - one stock reservation point, at order creation, with a 15-minute hold
@@ -12,6 +12,7 @@
  */
 import { brands as seedBrands, categories as seedCategories, products as seedProducts, seedStock } from './data/catalog'
 import { productPhotos } from './media'
+import { runtime } from './runtime'
 import { areas, zoneById } from './data/locations'
 import {
   ApiError,
@@ -42,7 +43,6 @@ export const COD_LIMIT_PAISA = 10_000_00
 export const RETURN_WINDOW_DAYS = 7
 export const MAX_DELIVERY_ATTEMPTS = 3
 export const DAY = 86_400_000
-const DB_KEY = 'hb.mockdb.v3'
 
 export interface Db {
   categories: Category[]
@@ -75,37 +75,21 @@ export const addMs = (ms: number, from = Date.now()) => new Date(from + ms).toIS
 // ---------- persistence ----------
 
 function load(): Db {
-  const raw = localStorage.getItem(DB_KEY)
-  if (raw) {
-    try {
-      const db = JSON.parse(raw) as Db
-      // Stores saved before categories and brands moved into the database.
-      db.categories ??= structuredClone(seedCategories)
-      db.brands ??= structuredClone(seedBrands)
-      db.cards ??= {}
-      return db
-    } catch {
-      /* fall through to seed */
-    }
+  const db = runtime.db.load()
+  if (db) {
+    // Stores saved before categories and brands moved into the database.
+    db.categories ??= structuredClone(seedCategories)
+    db.brands ??= structuredClone(seedBrands)
+    db.cards ??= {}
+    return db
   }
-  const db = seed()
-  save(db)
-  return db
-}
-
-function save(db: Db) {
-  try {
-    localStorage.setItem(DB_KEY, JSON.stringify(db))
-  } catch (e) {
-    if (e instanceof DOMException && e.name === 'QuotaExceededError') {
-      throw new ApiError('STORAGE_FULL', 'Browser storage is full. Remove some uploaded photos and try again.')
-    }
-    throw e
-  }
+  const fresh = seed()
+  runtime.db.save(fresh)
+  return fresh
 }
 
 export function resetDb() {
-  localStorage.removeItem(DB_KEY)
+  runtime.db.reset()
 }
 
 /** Run a "transaction": load, mutate, persist. Single-threaded, so atomic. */
@@ -113,14 +97,14 @@ export function tx<T>(fn: (db: Db) => T): T {
   const db = load()
   sweepExpiredHolds(db)
   const result = fn(db)
-  save(db)
+  runtime.db.save(db)
   return structuredClone(result)
 }
 
 const latency = () => new Promise((r) => setTimeout(r, 120 + Math.random() * 200))
 
 export async function call<T>(fn: () => T): Promise<T> {
-  await latency()
+  if (runtime.latency) await latency()
   return fn()
 }
 

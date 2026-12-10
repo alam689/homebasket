@@ -4,18 +4,30 @@
 | --- | --- | --- |
 | `storefront/` | Customer web store (React, Bangla/English) | http://localhost:5173 |
 | `admin/` | Admin panel, including the Operations section for packing, dispatch and delivery | http://localhost:5173/admin/ |
-| `shared/` | Types, catalog and location seed data, money and search helpers, and the in-browser mock API both apps use | — |
+| `shared/` | Types, catalog and location seed data, money and search helpers, and the business logic (`customerApi`, `adminApi`) | — |
+| `server/` | API server: runs the shared business logic against PostgreSQL | http://localhost:4000/api |
 
 ## Run
 
 ```bash
 npm run install:all
+cp .env.example .env    # then put your Postgres password in .env
 npm run dev
 ```
 
-The admin dev server listens on port 5180. The storefront dev server proxies `/admin` to it, so both apps share one origin and one mock database in `localStorage`. Orders placed in the store appear in admin, and admin actions show up in the customer's order page.
+With a `.env` file, `npm run dev` starts three servers:
 
-"Reset demo" in the storefront's top bar clears all data and reseeds a week of sample orders.
+- the API server on port 4000. On first start it creates the `homebasket` database and its tables, and loads the sample data.
+- the storefront on port 5173. It forwards `/admin` to the admin app and `/api` to the API server.
+- the admin app on port 5180.
+
+The apps then keep all data in PostgreSQL. Every browser sees the same orders, stock and catalog.
+
+Without a `.env` file, or with `npm run dev:mock`, there is no server: the data lives in each browser's `localStorage`, as on the GitHub Pages demo.
+
+`.env` holds the database password and is git-ignored. Never commit it.
+
+"Reset demo" in the storefront's top bar clears all data and reseeds a week of sample orders. With the API server this empties the Postgres tables too.
 
 ## Deploy (GitHub Pages)
 
@@ -30,9 +42,18 @@ GitHub Pages has no single-page-app fallback. `pages/404.html` stores the reques
 
 To build the Pages version locally, set `BASE_PATH` (in Git Bash, prefix with `MSYS_NO_PATHCONV=1` so the path is not rewritten), then run `npm run build`.
 
-## The mock backend
+## The backend
 
-The NestJS API does not exist yet. `shared/src/db.ts`, `customerApi.ts` and `adminApi.ts` stand in for it, and enforce the decisions from *HomeBasket SRS v1.0 Review*:
+`shared/src/db.ts`, `customerApi.ts` and `adminApi.ts` hold the business rules. The same code runs in two places:
+
+- **On the API server (`server/`), with PostgreSQL.** Each API method is `POST /api/customer/<method>` or `POST /api/admin/<method>`, with the arguments as a JSON array. The server keeps a working copy in memory, handles one call at a time, and after each call writes only the changed rows to Postgres in one transaction. Each collection has its own table (`hb_orders`, `hb_products`, `hb_stock`, `hb_audit` ...): the record is in a `data` JSONB column, with generated columns such as `status`, `total_paisa` and `on_hand` for SQL queries. Sign-ins are random tokens stored in `hb_sessions`.
+- **In the browser**, for the GitHub Pages demo, with `localStorage` (`shared/src/runtime.ts`).
+
+The apps choose with `VITE_API_URL` (`shared/src/index.ts`): set it (`npm run dev` sets `/api`) to use the server.
+
+**Before going live:** staff sign-in has no password yet. Anyone who can reach the API server can sign in as any staff member. The server therefore listens on `127.0.0.1` only. Add staff passwords before exposing it to a network.
+
+The rules, from *HomeBasket SRS v1.0 Review*:
 
 - One stock reservation point, at order creation, with a 15-minute hold. Available = on hand − reserved; damaged units are held apart.
 - An explicit order state machine (`TRANSITIONS` in `db.ts`).
@@ -46,7 +67,7 @@ The NestJS API does not exist yet. `shared/src/db.ts`, `customerApi.ts` and `adm
 - Delivery deadlines (5 days same city, 10 days elsewhere) and the 48-hour prepaid handover are tracked and reported.
 - Every staff action is written to an audit log.
 
-To connect the real API, replace `customerApi` and `adminApi` with HTTP clients exposing the same methods. Keep money as integer paisa on the wire.
+Money is integer paisa everywhere, including on the wire.
 
 ## Demo staff accounts (admin)
 

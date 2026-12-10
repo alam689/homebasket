@@ -19,6 +19,10 @@ export default defineConfig({
     fs: { allow: ['..'] },
     // The admin app runs on :5180 under /admin. Proxying it here puts both
     // apps on one origin, so they share the in-browser mock database.
-    proxy: { '/admin': { target: 'http://localhost:5180', ws: true } },
+    // /api is the API server (server/, Postgres), used when VITE_API_URL=/api.
+    proxy: {
+      '/admin': { target: 'http://localhost:5180', ws: true },
+      '/api': { target: `http://127.0.0.1:${process.env.HB_API_PORT ?? 4000}` },
+    },
   },
 })

@@ -18,5 +18,6 @@ export default defineConfig({
     strictPort: true,
     fs: { allow: ['..'] },
     hmr: { clientPort: 5173 },
+    proxy: { '/api': { target: `http://127.0.0.1:${process.env.HB_API_PORT ?? 4000}` } },
   },
 })

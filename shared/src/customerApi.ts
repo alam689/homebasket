@@ -35,6 +35,7 @@ import {
   type ReturnReason,
   type ReturnRequest,
 } from './types'
+import { runtime } from './runtime'
 
 export const MOBILE_RE = /^01[3-9]\d{8}$/
 
@@ -43,7 +44,7 @@ function requireMobile(mobile: string) {
 }
 
 function session(): string | null {
-  return localStorage.getItem('hb.session')
+  return runtime.sessions.get('hb.session')
 }
 
 function requireCustomer(db: Db): Customer {
@@ -117,13 +118,13 @@ export const customerApi = {
           }
           db.customers[mobile] = c
         }
-        localStorage.setItem('hb.session', mobile)
+        runtime.sessions.set('hb.session', mobile)
         return c
       }),
     ),
 
   logout: async () => {
-    localStorage.removeItem('hb.session')
+    runtime.sessions.remove('hb.session')
   },
 
   me: () =>
@@ -412,8 +413,8 @@ export const customerApi = {
 
   demoReset: async () => {
     resetDb()
-    localStorage.removeItem('hb.session')
-    localStorage.removeItem('hb.admin.session')
+    runtime.sessions.remove('hb.session')
+    runtime.sessions.remove('hb.admin.session')
   },
 }
 

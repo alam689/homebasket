@@ -42,6 +42,7 @@ import {
 } from './types'
 import { formatMoney } from './money'
 import { isImageIcon } from './media'
+import { runtime } from './runtime'
 
 export const PERMISSIONS: Record<Role, Permission[]> = {
   SUPER_ADMIN: [
@@ -66,7 +67,7 @@ const SESSION = 'hb.admin.session'
 const RTO_BLACKLIST_THRESHOLD = 2
 
 function requireStaff(db: Db, perm?: Permission): Staff {
-  const id = localStorage.getItem(SESSION)
+  const id = runtime.sessions.get(SESSION)
   const s = db.staff.find((x) => x.id === id)
   if (!s) throw new ApiError('UNAUTHENTICATED', 'Please sign in.')
   if (perm && !can(s, perm)) throw new ApiError('FORBIDDEN', `Your role (${s.role}) cannot do this.`)
@@ -198,20 +199,20 @@ export const adminApi = {
       tx((db) => {
         const s = db.staff.find((x) => x.id === staffId)
         if (!s) throw new ApiError('NOT_FOUND', 'Unknown staff account.')
-        localStorage.setItem(SESSION, s.id)
+        runtime.sessions.set(SESSION, s.id)
         audit(db, s.id, 'auth.sign_in', 'staff', s.id)
         return s
       }),
     ),
 
   signOut: async () => {
-    localStorage.removeItem(SESSION)
+    runtime.sessions.remove(SESSION)
   },
 
   me: () =>
     call(() =>
       tx((db) => {
-        const id = localStorage.getItem(SESSION)
+        const id = runtime.sessions.get(SESSION)
         return db.staff.find((x) => x.id === id) ?? null
       }),
     ),
