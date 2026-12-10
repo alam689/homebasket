@@ -61,6 +61,8 @@ export const runtime = {
   sessions: browserSessions,
   /** Simulated network delay for the in-browser demo; the server turns it off. */
   latency: true,
+  /** Browser-only demo: staff accounts get the shared demo password. The server turns it off. */
+  demo: true,
 }
 
 /** Install the server's stores. Call once at startup, before any API call. */

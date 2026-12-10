@@ -12,6 +12,7 @@
  */
 import { brands as seedBrands, categories as seedCategories, products as seedProducts, seedStock } from './data/catalog'
 import { productPhotos } from './media'
+import { DEMO_PASSWORD_HASH } from './password'
 import { runtime } from './runtime'
 import { areas, zoneById } from './data/locations'
 import {
@@ -33,7 +34,7 @@ import {
   type Quote,
   type Refund,
   type ReturnRequest,
-  type Staff,
+  type StaffRecord,
   type StockMovement,
   type StockRow,
 } from './types'
@@ -57,7 +58,7 @@ export interface Db {
   approvals: Approval[]
   settlements: CodSettlement[]
   audit: AuditEntry[]
-  staff: Staff[]
+  staff: StaffRecord[]
   idempotency: Record<string, string>
   otps: Record<string, { code: string; expiresAt: number }>
   bkash: Record<string, { orderId: string; amount: number; outcome?: 'success' | 'failure' }>
@@ -81,6 +82,8 @@ function load(): Db {
     db.categories ??= structuredClone(seedCategories)
     db.brands ??= structuredClone(seedBrands)
     db.cards ??= {}
+    // Demo stores saved before staff passwords existed.
+    if (runtime.demo) for (const s of db.staff) s.passwordHash ??= DEMO_PASSWORD_HASH
     return db
   }
   const fresh = seed()
@@ -369,7 +372,7 @@ export function deliverAll(o: Order, note: string, proof: 'OTP' | 'PHOTO', at = 
 
 // ---------- seed ----------
 
-const STAFF: Staff[] = [
+const STAFF: StaffRecord[] = [
   { id: 'st-admin', name: 'Farhana Akter', email: 'admin@homebusket.test', role: 'SUPER_ADMIN', warehouseId: 'wh-tejgaon' },
   { id: 'st-manager', name: 'Rahim Uddin', email: 'manager@homebusket.test', role: 'MANAGER', warehouseId: 'wh-tejgaon' },
   { id: 'st-warehouse', name: 'Karim Hossain', email: 'warehouse@homebusket.test', role: 'WAREHOUSE', warehouseId: 'wh-tejgaon' },
@@ -424,7 +427,8 @@ function seed(): Db {
     approvals: [],
     settlements: [],
     audit: [],
-    staff: STAFF,
+    // The server seeds staff without passwords and sets the super admin's at first start.
+    staff: STAFF.map((s) => (runtime.demo ? { ...s, passwordHash: DEMO_PASSWORD_HASH } : { ...s })),
     idempotency: {},
     otps: {},
     bkash: {},

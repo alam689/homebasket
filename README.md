@@ -51,7 +51,7 @@ To build the Pages version locally, set `BASE_PATH` (in Git Bash, prefix with `M
 
 The apps choose with `VITE_API_URL` (`shared/src/index.ts`): set it (`npm run dev` sets `/api`) to use the server.
 
-**Before going live:** staff sign-in has no password yet. Anyone who can reach the API server can sign in as any staff member. The server therefore listens on `127.0.0.1` only. Add staff passwords before exposing it to a network.
+The server listens on `127.0.0.1` only. Before exposing it to a network, put it behind HTTPS.
 
 The rules, from *HomeBasket SRS v1.0 Review*:
 
@@ -68,6 +68,17 @@ The rules, from *HomeBasket SRS v1.0 Review*:
 - Every staff action is written to an audit log.
 
 Money is integer paisa everywhere, including on the wire.
+
+## Staff sign-in
+
+Staff sign in with email and password. Passwords are stored as salted PBKDF2-SHA256 hashes (600,000 iterations) and never leave the API.
+
+- Five wrong passwords in a row lock the account for 15 minutes.
+- Unknown emails and wrong passwords get the same answer.
+- Changing a password signs that account out on its other devices.
+- **Staff accounts** (super admin) sets a temporary password for a new, forgotten or locked account. The person must choose their own password when they sign in.
+- **With the API server:** the seed accounts have no passwords. On first start the server gives the super admin a one-time password and prints it to the console once. To reset any account from the terminal, stop the server and run `npm --prefix server run staff-password -- <email>`.
+- **Browser-only demo (GitHub Pages):** every account uses the password `demo1234`, shown on the sign-in page.
 
 ## Demo staff accounts (admin)
 

@@ -5,6 +5,7 @@
  * through maker-checker approval.
  */
 import {
+  addMs,
   audit,
   call,
   cancel,
@@ -39,16 +40,19 @@ import {
   type Refund,
   type Role,
   type Staff,
+  type StaffAccount,
+  type StaffRecord,
 } from './types'
 import { formatMoney } from './money'
 import { isImageIcon } from './media'
+import { hashPassword, passwordProblem, verifyPassword } from './password'
 import { runtime } from './runtime'
 
 export const PERMISSIONS: Record<Role, Permission[]> = {
   SUPER_ADMIN: [
     'dashboard', 'orders.view', 'orders.manage', 'orders.verify', 'ops.packing', 'ops.dispatch', 'inventory.view',
     'inventory.receive', 'inventory.adjust', 'catalog.edit', 'returns.manage', 'refunds.initiate', 'cod.settle',
-    'approvals.decide', 'customers.manage', 'reports', 'audit',
+    'approvals.decide', 'customers.manage', 'reports', 'audit', 'staff.manage',
   ],
   MANAGER: [
     'dashboard', 'orders.view', 'orders.manage', 'orders.verify', 'inventory.view', 'catalog.edit', 'returns.manage',
@@ -66,10 +70,33 @@ const SESSION = 'hb.admin.session'
 /** Customers refusing this many COD deliveries are blocked from COD. */
 const RTO_BLACKLIST_THRESHOLD = 2
 
-function requireStaff(db: Db, perm?: Permission): Staff {
-  const id = runtime.sessions.get(SESSION)
+/** Wrong passwords in a row before an account is locked, and for how long. */
+const MAX_FAILED_LOGINS = 5
+const LOCK_MINUTES = 15
+const BAD_LOGIN = 'Wrong email or password.'
+
+/** A session is "<staff id>|<password stamp>": changing the password ends older sessions. */
+const sessionValue = (s: StaffRecord) => `${s.id}|${s.passwordStamp ?? ''}`
+
+function sessionStaff(db: Db): StaffRecord | undefined {
+  const [id, stamp] = (runtime.sessions.get(SESSION) ?? '').split('|')
   const s = db.staff.find((x) => x.id === id)
+  return s && stamp !== undefined && stamp === (s.passwordStamp ?? '') && s.passwordHash ? s : undefined
+}
+
+/** Staff as the apps see them: without the password hash and lockout counters. */
+function publicStaff(s: StaffRecord): Staff {
+  const { id, name, email, role, warehouseId, mustChangePassword } = s
+  return { id, name, email, role, warehouseId, ...(mustChangePassword ? { mustChangePassword } : {}) }
+}
+
+const findByEmail = (db: Db, email: string) => db.staff.find((x) => x.email.toLowerCase() === email.trim().toLowerCase())
+
+function requireStaff(db: Db, perm?: Permission): Staff {
+  const s = sessionStaff(db)
   if (!s) throw new ApiError('UNAUTHENTICATED', 'Please sign in.')
+  // A temporary password must be replaced first; changePassword checks the session itself.
+  if (s.mustChangePassword) throw new ApiError('PASSWORD_CHANGE_REQUIRED', 'Set a new password first.')
   if (perm && !can(s, perm)) throw new ApiError('FORBIDDEN', `Your role (${s.role}) cannot do this.`)
   return s
 }
@@ -192,18 +219,57 @@ export type DeliveryOutcome =
 
 export const adminApi = {
   // ---------- session ----------
-  staffList: () => call(() => tx((db) => db.staff)),
-
-  signIn: (staffId: string) =>
+  /** Names and roles of all staff, for showing who did what. Signed-in staff only. */
+  staffList: () =>
     call(() =>
       tx((db) => {
-        const s = db.staff.find((x) => x.id === staffId)
-        if (!s) throw new ApiError('NOT_FOUND', 'Unknown staff account.')
-        runtime.sessions.set(SESSION, s.id)
-        audit(db, s.id, 'auth.sign_in', 'staff', s.id)
-        return s
+        requireStaff(db)
+        return db.staff.map(publicStaff)
       }),
     ),
+
+  /**
+   * Sign in with email and password. After MAX_FAILED_LOGINS wrong passwords in a row the account
+   * is locked for LOCK_MINUTES. Unknown emails and wrong passwords get the same answer.
+   */
+  signIn: async (email: string, password: string) => {
+    const found = await call(() =>
+      tx((db) => {
+        const s = findByEmail(db, email)
+        return s ? { hash: s.passwordHash, lockedUntil: s.lockedUntil } : null
+      }),
+    )
+    if (found?.lockedUntil && Date.parse(found.lockedUntil) > Date.now()) {
+      const until = new Date(found.lockedUntil).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
+      throw new ApiError('LOCKED', `Too many wrong passwords. Try again after ${until}.`)
+    }
+    // Hash even for unknown accounts, so response time does not reveal which emails exist.
+    const ok = found?.hash ? await verifyPassword(password, found.hash) : (await hashPassword(password), false)
+    const r = await call(() =>
+      tx((db): { staff: Staff } | { error: string } => {
+        const s = findByEmail(db, email)
+        if (!s) return { error: BAD_LOGIN }
+        if (!ok) {
+          s.failedLogins = (s.failedLogins ?? 0) + 1
+          audit(db, s.id, 'auth.sign_in_failed', 'staff', s.id, `attempt ${s.failedLogins}`)
+          if (s.failedLogins >= MAX_FAILED_LOGINS) {
+            s.failedLogins = 0
+            s.lockedUntil = addMs(LOCK_MINUTES * 60_000)
+            audit(db, s.id, 'auth.locked', 'staff', s.id, `${LOCK_MINUTES} minutes`)
+            return { error: `Too many wrong passwords. The account is locked for ${LOCK_MINUTES} minutes.` }
+          }
+          return { error: BAD_LOGIN }
+        }
+        delete s.failedLogins
+        delete s.lockedUntil
+        runtime.sessions.set(SESSION, sessionValue(s))
+        audit(db, s.id, 'auth.sign_in', 'staff', s.id)
+        return { staff: publicStaff(s) }
+      }),
+    )
+    if ('error' in r) throw new ApiError('BAD_LOGIN', r.error)
+    return r.staff
+  },
 
   signOut: async () => {
     runtime.sessions.remove(SESSION)
@@ -212,10 +278,75 @@ export const adminApi = {
   me: () =>
     call(() =>
       tx((db) => {
-        const id = runtime.sessions.get(SESSION)
-        return db.staff.find((x) => x.id === id) ?? null
+        const s = sessionStaff(db)
+        return s ? publicStaff(s) : null
       }),
     ),
+
+  /** Change your own password. Other sessions of this account end; this one continues. */
+  changePassword: async (current: string, next: string) => {
+    const problem = passwordProblem(next)
+    if (problem) throw new ApiError('WEAK_PASSWORD', problem)
+    if (current === next) throw new ApiError('SAME_PASSWORD', 'Choose a password different from the current one.')
+    const me = await call(() =>
+      tx((db) => {
+        const s = sessionStaff(db)
+        if (!s) throw new ApiError('UNAUTHENTICATED', 'Please sign in.')
+        return { hash: s.passwordHash! }
+      }),
+    )
+    if (!(await verifyPassword(current, me.hash))) throw new ApiError('BAD_PASSWORD', 'Your current password is wrong.')
+    const hash = await hashPassword(next)
+    return call(() =>
+      tx((db) => {
+        const s = sessionStaff(db)
+        if (!s) throw new ApiError('UNAUTHENTICATED', 'Please sign in.')
+        s.passwordHash = hash
+        s.passwordStamp = now()
+        delete s.mustChangePassword
+        runtime.sessions.set(SESSION, sessionValue(s))
+        audit(db, s.id, 'auth.password_changed', 'staff', s.id)
+        return publicStaff(s)
+      }),
+    )
+  },
+
+  /** Staff accounts with their sign-in state. Super admin only. */
+  staffAccounts: () =>
+    call(() =>
+      tx((db): StaffAccount[] => {
+        requireStaff(db, 'staff.manage')
+        return db.staff.map((s) => ({
+          ...publicStaff(s),
+          hasPassword: !!s.passwordHash,
+          ...(s.lockedUntil && Date.parse(s.lockedUntil) > Date.now() ? { lockedUntil: s.lockedUntil } : {}),
+        }))
+      }),
+    ),
+
+  /**
+   * Give another staff member a temporary password: it unlocks the account, ends their sessions,
+   * and they must choose a new password when they sign in. Super admin only.
+   */
+  setStaffPassword: async (staffId: string, temporary: string) => {
+    const problem = passwordProblem(temporary)
+    if (problem) throw new ApiError('WEAK_PASSWORD', problem)
+    const hash = await hashPassword(temporary)
+    return call(() =>
+      tx((db) => {
+        const me = requireStaff(db, 'staff.manage')
+        const s = db.staff.find((x) => x.id === staffId)
+        if (!s) throw new ApiError('NOT_FOUND', 'Unknown staff account.')
+        if (s.id === me.id) throw new ApiError('OWN_ACCOUNT', 'Use Change password for your own account.')
+        s.passwordHash = hash
+        s.passwordStamp = now()
+        s.mustChangePassword = true
+        delete s.failedLogins
+        delete s.lockedUntil
+        audit(db, me.id, 'auth.password_set', 'staff', s.id, 'temporary password')
+      }),
+    )
+  },
 
   // ---------- dashboard ----------
   dashboard: () =>

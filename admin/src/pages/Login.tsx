@@ -1,50 +1,79 @@
-import { adminApi, PERMISSIONS } from '@hb/shared'
+import { DEMO_PASSWORD, usingServer } from '@hb/shared'
+import { useState, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
-import { Spinner } from '../components/ui'
-import { roleName } from '../lib/format'
-import { useAsync } from '../lib/useAsync'
-import { useSession } from '../state/session'
+import { Alert } from '../components/ui'
 import { BrandMark } from '../components/BrandMark'
+import { useSession } from '../state/session'
 
-/** Demo sign-in: pick a staff account. Production uses SSO or email + password + 2FA. */
+/** Demo accounts, shown only in the browser-only demo, where they all use DEMO_PASSWORD. */
+const DEMO_ACCOUNTS = [
+  ['admin', 'Super admin'],
+  ['manager', 'Manager'],
+  ['warehouse', 'Warehouse'],
+  ['dispatch', 'Dispatch'],
+  ['finance', 'Finance'],
+  ['support', 'Support'],
+] as const
+
 export default function Login() {
   const { staff, signIn } = useSession()
-  const { data: people } = useAsync(() => adminApi.staffList(), [])
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
   if (staff) return <Navigate to="/" replace />
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    setBusy(true)
+    setError('')
+    try {
+      await signIn(email, password)
+    } catch (err) {
+      setError((err as Error).message)
+      setPassword('')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-linear-to-b from-navy-900 via-navy-700 to-[#4aa8dd] p-4">
-      <div className="card w-full max-w-lg p-6">
+      <div className="card w-full max-w-sm p-6">
         <div className="mb-5 flex items-center gap-2">
           <BrandMark className="h-10 w-[3.6rem] text-logo" />
           <div>
             <h1 className="font-brand text-lg font-semibold text-logo-ink">Homebusket Admin</h1>
-            <p className="text-xs text-slate-500">Demo: choose a staff account to see its role-scoped view.</p>
+            <p className="text-xs text-slate-500">Staff sign-in</p>
           </div>
         </div>
-        {!people ? (
-          <Spinner />
-        ) : (
-          <ul className="space-y-2">
-            {people.map((p) => (
-              <li key={p.id}>
-                <button
-                  type="button"
-                  onClick={() => signIn(p.id)}
-                  className="flex w-full items-center justify-between rounded-md border border-slate-200 px-4 py-3 text-left hover:border-navy-500 hover:bg-navy-50"
-                >
-                  <span>
-                    <span className="block font-semibold">{p.name}</span>
-                    <span className="block text-xs text-slate-500">{p.email}</span>
-                  </span>
-                  <span className="text-right">
-                    <span className="block text-sm font-semibold text-navy-900">{roleName[p.role]}</span>
-                    <span className="block text-xs text-slate-400">{PERMISSIONS[p.role].length} permissions</span>
-                  </span>
+        <form onSubmit={submit} className="space-y-3 text-sm">
+          <label className="block">
+            <span className="label">Email</span>
+            <input className="input" type="email" autoComplete="username" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+          </label>
+          <label className="block">
+            <span className="label">Password</span>
+            <input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          {error && <Alert tone="error">{error}</Alert>}
+          <button className="btn-primary w-full" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+          <p className="text-xs text-slate-500">Forgot your password? Ask the super admin to set a temporary one.</p>
+        </form>
+        {!usingServer && (
+          <div className="mt-5 border-t border-slate-200 pt-4 text-xs text-slate-600">
+            <p className="mb-2">
+              Demo: every account uses the password <code className="rounded bg-slate-100 px-1 font-mono">{DEMO_PASSWORD}</code>. Pick one to fill in:
+            </p>
+            <div className="flex flex-wrap gap-1">
+              {DEMO_ACCOUNTS.map(([user, role]) => (
+                <button key={user} type="button" className="rounded border border-slate-200 px-2 py-1 hover:border-navy-500 hover:bg-navy-50"
+                  onClick={() => { setEmail(`${user}@homebusket.test`); setPassword(DEMO_PASSWORD) }}>
+                  {role}
                 </button>
-              </li>
-            ))}
-          </ul>
+              ))}
+            </div>
+          </div>
         )}
       </div>
     </div>

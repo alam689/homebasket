@@ -5,8 +5,11 @@ interface Session {
   staff: Staff | null
   ready: boolean
   can: (p: Permission) => boolean
-  signIn: (staffId: string) => Promise<void>
+  /** Throws ApiError on a wrong password or a locked account. */
+  signIn: (email: string, password: string) => Promise<void>
   signOut: () => Promise<void>
+  /** Replace the signed-in staff record, e.g. after a password change. */
+  setStaff: (s: Staff) => void
 }
 
 const Ctx = createContext<Session | null>(null)
@@ -16,19 +19,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
 
   useEffect(() => {
-    adminApi.me().then((s) => {
-      setStaff(s)
-      setReady(true)
-    })
+    adminApi
+      .me()
+      .then(setStaff)
+      .catch(() => setStaff(null))
+      .finally(() => setReady(true))
   }, [])
 
-  const signIn = useCallback(async (id: string) => setStaff(await adminApi.signIn(id)), [])
+  const signIn = useCallback(async (email: string, password: string) => setStaff(await adminApi.signIn(email, password)), [])
   const signOut = useCallback(async () => {
     await adminApi.signOut()
     setStaff(null)
   }, [])
 
-  return <Ctx.Provider value={{ staff, ready, can: (p) => can(staff, p), signIn, signOut }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ staff, ready, can: (p) => can(staff, p), signIn, signOut, setStaff }}>{children}</Ctx.Provider>
 }
 
 // eslint-disable-next-line react-refresh/only-export-components

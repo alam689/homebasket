@@ -11,6 +11,8 @@ import OrderDetail from './pages/OrderDetail'
 import Orders from './pages/Orders'
 import Products from './pages/Products'
 import Returns from './pages/Returns'
+import { ForcedPasswordChange } from './pages/Account'
+import StaffAccounts from './pages/StaffAccounts'
 import Taxonomy from './pages/Taxonomy'
 import { SessionProvider, useSession } from './state/session'
 import { ToastProvider } from './state/toast'
@@ -21,6 +23,7 @@ function Guarded() {
   const { staff, ready } = useSession()
   if (!ready) return <Spinner />
   if (!staff) return <Navigate to="/login" replace />
+  if (staff.mustChangePassword) return <ForcedPasswordChange />
   return <Shell />
 }
 
@@ -47,6 +50,7 @@ export default function App() {
               <Route path="inventory/movements" element={p('inventory.view', <Movements />)} />
               <Route path="products" element={p('catalog.edit', <Products />)} />
               <Route path="categories" element={p('catalog.edit', <Taxonomy />)} />
+              <Route path="staff" element={p('staff.manage', <StaffAccounts />)} />
               <Route path="finance/refunds" element={p('refunds.initiate', <Refunds />)} />
               <Route path="finance/cod" element={p('cod.settle', <CodSettlement />)} />
               <Route path="approvals" element={p('dashboard', <Approvals />)} />

@@ -16,6 +16,7 @@ import { adminApi } from '../../shared/src/adminApi'
 import { customerApi } from '../../shared/src/customerApi'
 import { configureRuntime, type SessionStore } from '../../shared/src/runtime'
 import { ApiError } from '../../shared/src/types'
+import { ensureFirstPassword } from './bootstrap'
 import { createSession, endSession, loadFromDb, migrate, persist, pgStore, pool, sessionSubject, type Scope } from './store'
 
 /** Session key the shared code uses → token scope. */
@@ -48,7 +49,7 @@ const sessions: SessionStore = {
   },
 }
 
-configureRuntime({ db: pgStore, sessions, latency: false })
+configureRuntime({ db: pgStore, sessions, latency: false, demo: false })
 
 const APIS: Record<Scope, Record<string, unknown>> = { customer: customerApi, admin: adminApi }
 
@@ -123,6 +124,7 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
 
 await migrate()
 await loadFromDb()
+await ensureFirstPassword()
 
 createServer((req, res) => {
   handle(req, res).catch((e: unknown) => {

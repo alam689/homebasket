@@ -310,6 +310,7 @@ export type Permission =
   | 'customers.manage'
   | 'reports'
   | 'audit'
+  | 'staff.manage'
 
 export interface Staff {
   id: string
@@ -317,6 +318,25 @@ export interface Staff {
   email: string
   role: Role
   warehouseId: string
+  /** Must set a new password before doing anything else (after a temporary one). */
+  mustChangePassword?: boolean
+}
+
+/** Staff as stored: the sign-in fields never leave the API. */
+export interface StaffRecord extends Staff {
+  /** PBKDF2 hash (password.ts). No hash: the account cannot sign in. */
+  passwordHash?: string
+  /** Changes with every password change; sessions from before it stop working. */
+  passwordStamp?: string
+  failedLogins?: number
+  /** Locked after too many wrong passwords, until this time. */
+  lockedUntil?: string
+}
+
+/** One row of the super admin's staff accounts page. */
+export interface StaffAccount extends Staff {
+  hasPassword: boolean
+  lockedUntil?: string
 }
 
 export type ApprovalKind = 'REFUND' | 'STOCK_ADJUSTMENT' | 'PRICE_CHANGE'

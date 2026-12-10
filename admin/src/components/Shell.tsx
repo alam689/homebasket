@@ -1,9 +1,10 @@
 import type { Permission } from '@hb/shared'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { roleName } from '../lib/format'
 import { useSession } from '../state/session'
 import { BrandMark } from './BrandMark'
+import { ChangePasswordDialog } from '../pages/Account'
 
 interface Item {
   to: string
@@ -53,6 +54,7 @@ const NAV: { section: string; items: Item[] }[] = [
       { to: '/approvals', label: 'Approvals', perm: 'dashboard' },
       { to: '/reports/sla', label: 'Delivery deadlines', perm: 'reports' },
       { to: '/audit', label: 'Audit log', perm: 'audit' },
+      { to: '/staff', label: 'Staff accounts', perm: 'staff.manage' },
     ],
   },
 ]
@@ -60,6 +62,7 @@ const NAV: { section: string; items: Item[] }[] = [
 export function Shell() {
   const { staff, can, signOut } = useSession()
   const navigate = useNavigate()
+  const [changingPassword, setChangingPassword] = useState(false)
 
   return (
     <div className="flex min-h-screen">
@@ -105,6 +108,9 @@ export function Shell() {
               <span className="block font-semibold">{staff?.name}</span>
               <span className="block text-xs text-slate-500">{staff ? roleName[staff.role] : ''}</span>
             </span>
+            <button type="button" className="text-xs text-slate-500 hover:text-brand-700" onClick={() => setChangingPassword(true)}>
+              Change password
+            </button>
             <button
               type="button"
               className="btn-outline"
@@ -113,7 +119,7 @@ export function Shell() {
                 navigate('/login')
               }}
             >
-              Switch user
+              Sign out
             </button>
           </div>
         </header>
@@ -129,6 +135,7 @@ export function Shell() {
         <main className="flex-1 p-5 lg:p-6">
           <Outlet />
         </main>
+        {changingPassword && <ChangePasswordDialog onClose={() => setChangingPassword(false)} />}
       </div>
     </div>
   )
