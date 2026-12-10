@@ -26,6 +26,7 @@ import {
 import {
   ApiError,
   type Approval,
+  type ApprovalDetail,
   type CourierId,
   type Customer,
   type Order,
@@ -39,6 +40,8 @@ import {
   type Role,
   type Staff,
 } from './types'
+import { formatMoney } from './money'
+import { isImageIcon } from './media'
 
 export const PERMISSIONS: Record<Role, Permission[]> = {
   SUPER_ADMIN: [
@@ -88,7 +91,7 @@ function repriceAfterShrink(o: Order, keep: (l: Order['lines'][number]) => numbe
 }
 
 function addRefundDue(o: Order, amount: number) {
-  if (amount <= 0 || o.paymentMethod !== 'BKASH' || !['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(o.paymentStatus)) return
+  if (amount <= 0 || o.paymentMethod === 'COD' || !['PAID', 'REFUND_PENDING', 'REFUNDED'].includes(o.paymentStatus)) return
   o.refundDuePaisa = (o.refundDuePaisa ?? 0) + amount
   o.paymentStatus = 'REFUND_PENDING'
 }
@@ -98,6 +101,56 @@ function newApproval(db: Db, by: Staff, a: Omit<Approval, 'id' | 'status' | 'req
   db.approvals.unshift(approval)
   audit(db, by.id, 'approval.requested', a.kind, approval.id, a.summary)
   return approval
+}
+
+const tk = (p: number) => formatMoney(p, 'en')
+
+/** What an approver needs to see before deciding: the request against the live figures it changes. */
+function approvalDetails(db: Db, a: Approval): ApprovalDetail[] {
+  const p = a.payload
+  if (p.kind === 'PRICE_CHANGE') {
+    const fv = findVariant(db, p.variantId)
+    if (!fv) return [{ label: 'Variant', value: 'No longer exists', warn: true }]
+    const cost = db.stock[p.variantId]?.avgCostPaisa ?? 0
+    const old = fv.variant.pricePaisa
+    const pct = old ? Math.round(((p.pricePaisa - old) / old) * 1000) / 10 : 0
+    return [
+      { label: 'Product', value: `${fv.product.name.en} · ${fv.variant.label.en}` },
+      { label: 'SKU', value: fv.variant.sku },
+      { label: 'Price', value: `${tk(old)} → ${tk(p.pricePaisa)} (${pct > 0 ? '+' : ''}${pct}%)` },
+      { label: 'MRP', value: `${fv.variant.mrpPaisa ? tk(fv.variant.mrpPaisa) : 'none'} → ${p.mrpPaisa ? tk(p.mrpPaisa) : 'none'}` },
+      { label: 'Average cost', value: tk(cost) },
+      { label: 'Margin after change', value: cost ? tk(p.pricePaisa - cost) : 'unknown', warn: p.pricePaisa < cost },
+    ]
+  }
+  if (p.kind === 'STOCK_ADJUSTMENT') {
+    const fv = findVariant(db, p.variantId)
+    const st = db.stock[p.variantId]
+    if (!fv || !st) return [{ label: 'Variant', value: 'No longer exists', warn: true }]
+    const cur = p.bucket === 'onHand' ? st.onHand : st.damaged
+    return [
+      { label: 'Product', value: `${fv.product.name.en} · ${fv.variant.label.en}` },
+      { label: 'SKU', value: fv.variant.sku },
+      { label: 'Bucket', value: p.bucket === 'onHand' ? 'On hand' : 'Damaged' },
+      { label: 'Quantity', value: `${cur} → ${cur + p.delta} (${p.delta > 0 ? '+' : ''}${p.delta})` },
+      { label: 'Reserved now', value: String(st.reserved), warn: p.bucket === 'onHand' && cur + p.delta < st.reserved },
+      { label: 'Value at average cost', value: tk(Math.abs(p.delta) * st.avgCostPaisa) },
+      { label: 'Reason', value: p.reason },
+    ]
+  }
+  const rf = db.refunds.find((r) => r.id === p.refundId)
+  if (!rf) return [{ label: 'Refund', value: 'No longer exists', warn: true }]
+  const o = db.orders.find((x) => x.id === rf.orderId)
+  const other = refundedSoFar(db, rf.orderId) - (rf.status === 'REJECTED' ? 0 : rf.amountPaisa)
+  return [
+    { label: 'Order', value: rf.orderNumber },
+    { label: 'Customer', value: o?.customerMobile ?? '—' },
+    { label: 'Order total', value: o ? `${tk(o.totalPaisa)} · paid by ${o.paymentMethod}` : '—' },
+    { label: 'Other refunds on this order', value: tk(other) },
+    { label: 'This refund', value: tk(rf.amountPaisa) },
+    { label: 'Pay via', value: rf.method + (rf.account ? ` to ${rf.account}` : '') },
+    ...(rf.returnId ? [{ label: 'Return', value: rf.returnId }] : []),
+  ]
 }
 
 function refundedSoFar(db: Db, orderId: string) {
@@ -515,7 +568,8 @@ export const adminApi = {
         const s = requireStaff(db, 'catalog.edit')
         const c: Category = { id: input.id, slug: input.slug.trim(), name: { en: input.name.en.trim(), bn: input.name.bn.trim() }, icon: input.icon.trim() }
         if (!c.name.en || !c.name.bn) throw new ApiError('NAME', 'Enter the name in English and Bangla.')
-        if (!c.icon) throw new ApiError('ICON', 'Enter an icon, for example an emoji.')
+        if (!c.icon) throw new ApiError('ICON', 'Enter an emoji or upload an image for the icon.')
+        if (isImageIcon(c.icon) && c.icon.length > 200_000) throw new ApiError('ICON', 'Icon image is too large.')
         if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.slug)) throw new ApiError('SLUG', 'Slug may use only lowercase letters, digits and single hyphens.')
         if (db.categories.some((x) => x.slug === c.slug && x.id !== c.id)) throw new ApiError('SLUG', 'Slug must be unique.')
         const i = db.categories.findIndex((x) => x.id === c.id)
@@ -747,7 +801,7 @@ export const adminApi = {
         const s = requireStaff(db, 'refunds.initiate')
         const o = getOrder(db, input.orderId)
         if (!Number.isInteger(input.amountPaisa) || input.amountPaisa <= 0) throw new ApiError('AMOUNT', 'Enter a refund amount.')
-        const paid = o.paymentMethod === 'BKASH' ? o.totalPaisa + (o.refundDuePaisa ?? 0) : (o.codCollectedPaisa ?? 0)
+        const paid = o.paymentMethod !== 'COD' ? o.totalPaisa + (o.refundDuePaisa ?? 0) : (o.codCollectedPaisa ?? 0)
         if (refundedSoFar(db, o.id) + input.amountPaisa > Math.max(paid, o.totalPaisa)) throw new ApiError('AMOUNT', 'Refunds would exceed what the customer paid.')
         if (input.method !== 'CASH' && !input.account?.trim()) throw new ApiError('ACCOUNT', 'Enter the account to refund to.')
         const refund: Refund = {
@@ -783,7 +837,7 @@ export const adminApi = {
     call(() =>
       tx((db) => {
         requireStaff(db)
-        return db.approvals
+        return db.approvals.map((a) => ({ ...a, details: a.status === 'PENDING' ? approvalDetails(db, a) : [] }))
       }),
     ),
 

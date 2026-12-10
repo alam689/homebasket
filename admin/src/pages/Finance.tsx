@@ -1,8 +1,8 @@
-import { adminApi, type CourierId, type Order, type Refund } from '@hb/shared'
+import { adminApi, cardLabel, type CourierId, type Order, type Refund } from '@hb/shared'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Alert, Empty, Modal, PageHeader, Spinner, useAction } from '../components/ui'
-import { courierName, dt, money, toPaisa } from '../lib/format'
+import { Alert, ConfirmDialog, Empty, Modal, PageHeader, Spinner, useAction } from '../components/ui'
+import { courierName, dt, money, payLabel, toPaisa } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 import { useSession } from '../state/session'
 
@@ -33,7 +33,7 @@ export function Refunds() {
                   <tr key={q.order.id + (q.returnId ?? '')}>
                     <td className="td"><Link className="text-brand-800 hover:underline" to={`/orders/${q.order.id}`}>{q.order.number}</Link><span className="block text-xs text-slate-500">{q.order.customerMobile}</span></td>
                     <td className="td">{q.reason}</td>
-                    <td className="td">{q.order.paymentMethod === 'BKASH' ? 'bKash' : 'Cash on delivery'}</td>
+                    <td className="td">{payLabel(q.order)}</td>
                     <td className="td text-right font-semibold tabular-nums">{money(q.amountPaisa)}</td>
                     <td className="td text-right">{can('refunds.initiate') && <button type="button" className="btn-primary px-2 py-1 text-xs" onClick={() => setItem(q)}>Initiate refund</button>}</td>
                   </tr>
@@ -74,17 +74,46 @@ function RefundTable({ refunds }: { refunds: Refund[] }) {
   )
 }
 
+const METHOD_LABEL: Record<Refund['method'], string> = { BKASH: 'bKash', CARD: 'Back to the card', BANK: 'Bank transfer', CASH: 'Cash (rider)' }
+
 function InitiateDialog({ item, onClose, onDone }: { item: QueueItem; onClose: () => void; onDone: () => void }) {
   const run = useAction()
   const [amount, setAmount] = useState(String(item.amountPaisa / 100))
-  const [method, setMethod] = useState<Refund['method']>('BKASH')
-  const [account, setAccount] = useState(item.order.paymentMethod === 'BKASH' ? item.order.customerMobile : '')
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    await run(() => adminApi.initiateRefund({ orderId: item.order.id, returnId: item.returnId, amountPaisa: toPaisa(amount), method, account }), 'Refund sent for approval', onDone)
+  const paidCard = item.order.paymentMethod === 'CARD' && item.order.card ? cardLabel(item.order.card) : ''
+  const [method, setMethodRaw] = useState<Refund['method']>(paidCard ? 'CARD' : 'BKASH')
+  const [account, setAccount] = useState(paidCard || (item.order.paymentMethod === 'BKASH' ? item.order.customerMobile : ''))
+  // Card refunds go back to the card that paid; other methods need an account typed in.
+  const setMethod = (m: Refund['method']) => {
+    setMethodRaw(m)
+    if (m === 'CARD') setAccount(paidCard)
+    else if (account === paidCard) setAccount(m === 'BKASH' ? item.order.customerMobile : '')
   }
+  const [reviewing, setReviewing] = useState(false)
+  const amountPaisa = toPaisa(amount)
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    setReviewing(true)
+  }
+  const send = () => run(() => adminApi.initiateRefund({ orderId: item.order.id, returnId: item.returnId, amountPaisa, method, account }), 'Refund sent for approval', onDone)
   return (
     <Modal title={`Refund ${item.order.number}`} onClose={onClose}>
+      {reviewing && (
+        <ConfirmDialog
+          title="Send this refund for approval?"
+          rows={[
+            { label: 'Order', value: item.order.number },
+            { label: 'Customer', value: item.order.customerMobile },
+            { label: 'Reason', value: item.reason },
+            { label: 'Amount due', value: money(item.amountPaisa) },
+            { label: 'Refund amount', value: money(amountPaisa), warn: amountPaisa !== item.amountPaisa },
+            { label: 'Pay via', value: METHOD_LABEL[method] + (method !== 'CASH' ? ` to ${account}` : '') },
+          ]}
+          warning={amountPaisa !== item.amountPaisa ? 'The refund amount differs from the amount due.' : 'A second person must approve before the refund is paid.'}
+          confirmLabel="Send for approval"
+          onCancel={() => setReviewing(false)}
+          onConfirm={send}
+        />
+      )}
       <form onSubmit={submit} className="space-y-3 text-sm">
         <p>{item.reason}. Due: <b>{money(item.amountPaisa)}</b>.</p>
         <div className="grid grid-cols-2 gap-3">
@@ -92,13 +121,14 @@ function InitiateDialog({ item, onClose, onDone }: { item: QueueItem; onClose: (
           <label>
             <span className="label">Refund method</span>
             <select className="input" value={method} onChange={(e) => setMethod(e.target.value as Refund['method'])}>
+              {paidCard && <option value="CARD">Back to the card</option>}
               <option value="BKASH">bKash</option>
               <option value="BANK">Bank transfer</option>
               <option value="CASH">Cash (rider)</option>
             </select>
           </label>
         </div>
-        {method !== 'CASH' && <label className="block"><span className="label">{method === 'BKASH' ? 'bKash number' : 'Bank account / routing'}</span><input className="input font-mono" value={account} onChange={(e) => setAccount(e.target.value)} required /></label>}
+        {method !== 'CASH' && <label className="block"><span className="label">{method === 'BKASH' ? 'bKash number' : method === 'CARD' ? 'Card' : 'Bank account / routing'}</span><input className="input font-mono" value={account} onChange={(e) => setAccount(e.target.value)} readOnly={method === 'CARD'} required /></label>}
         <Alert tone="info">You cannot approve your own refund. It goes to Approvals for a second person.</Alert>
         <div className="flex gap-2"><button className="btn-primary">Send for approval</button><button type="button" className="btn-outline" onClick={onClose}>Close</button></div>
       </form>

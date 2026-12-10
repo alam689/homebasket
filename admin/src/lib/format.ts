@@ -1,4 +1,4 @@
-import { formatMoney, type Paisa } from '@hb/shared'
+import { cardLabel, formatMoney, type Order, type Paisa } from '@hb/shared'
 
 export const money = (p: Paisa) => formatMoney(p, 'en')
 
@@ -41,4 +41,11 @@ export const roleName: Record<string, string> = {
   DISPATCH: 'Dispatch',
   FINANCE: 'Finance',
   SUPPORT: 'Support',
+}
+
+/** How an order is paid: "bKash", "Visa debit •••• 1111", "Cash on delivery". */
+export function payLabel(o: Pick<Order, 'paymentMethod' | 'card'>, short = false) {
+  if (o.paymentMethod === 'BKASH') return 'bKash'
+  if (o.paymentMethod === 'CARD') return o.card ? cardLabel(o.card) : 'Card'
+  return short ? 'COD' : 'Cash on delivery'
 }

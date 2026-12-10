@@ -1,7 +1,7 @@
 import { adminApi, productPhotos, type Product, type StockRow, type Variant } from '@hb/shared'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Alert, Empty, Modal, PageHeader, Spinner, useAction, Thumb } from '../components/ui'
+import { Alert, ConfirmDialog, Empty, Modal, PageHeader, Spinner, useAction, Thumb } from '../components/ui'
 import { dt, money, toPaisa } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 import { useSession } from '../state/session'
@@ -131,12 +131,32 @@ function AdjustDialog({ row, onClose, onDone }: { row: Row; onClose: () => void;
   const [delta, setDelta] = useState('')
   const [reason, setReason] = useState('')
   const [reorder, setReorder] = useState(String(row.stock.reorderLevel))
-  const submit = async (e: FormEvent) => {
+  const [reviewing, setReviewing] = useState(false)
+  const submit = (e: FormEvent) => {
     e.preventDefault()
-    await run(() => adminApi.requestAdjustment(row.variant.id, bucket, Number(delta), reason), 'Adjustment sent for approval', onDone)
+    setReviewing(true)
   }
+  const d = Number(delta)
+  const cur = bucket === 'onHand' ? row.stock.onHand : row.stock.damaged
   return (
     <Modal title={`Adjust stock · ${row.variant.sku}`} onClose={onClose}>
+      {reviewing && (
+        <ConfirmDialog
+          title="Send this adjustment for approval?"
+          rows={[
+            { label: 'Product', value: `${row.product.name.en} · ${row.variant.label.en}` },
+            { label: 'SKU', value: row.variant.sku },
+            { label: 'Bucket', value: bucket === 'onHand' ? 'On hand' : 'Damaged' },
+            { label: 'Quantity', value: `${cur} → ${cur + d} (${d > 0 ? '+' : ''}${d})`, warn: bucket === 'onHand' && cur + d < row.stock.reserved },
+            { label: 'Value at average cost', value: money(Math.abs(d) * row.stock.avgCostPaisa) },
+            { label: 'Reason', value: reason },
+          ]}
+          warning="Stock does not change until a second person approves."
+          confirmLabel="Send for approval"
+          onCancel={() => setReviewing(false)}
+          onConfirm={() => run(() => adminApi.requestAdjustment(row.variant.id, bucket, d, reason), 'Adjustment sent for approval', onDone)}
+        />
+      )}
       <form onSubmit={submit} className="space-y-3 text-sm">
         <Alert tone="info">Stock adjustments need a second person’s approval before they change stock.</Alert>
         <p>On hand {row.stock.onHand} · reserved {row.stock.reserved} · damaged {row.stock.damaged}</p>

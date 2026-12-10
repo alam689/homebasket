@@ -18,6 +18,7 @@ import {
   type Approval,
   type AuditEntry,
   type Brand,
+  type CardSummary,
   type CartLine,
   type Category,
   type CodSettlement,
@@ -60,6 +61,8 @@ export interface Db {
   idempotency: Record<string, string>
   otps: Record<string, { code: string; expiresAt: number }>
   bkash: Record<string, { orderId: string; amount: number; outcome?: 'success' | 'failure' }>
+  /** Card gateway sessions (simulated), by payment id. */
+  cards: Record<string, { orderId: string; amount: number; outcome?: 'success' | 'failure'; card?: CardSummary }>
   /** Mobiles blocked from COD after refusing deliveries. */
   codBlacklist: string[]
   deletionRequests: { mobile: string; at: string }[]
@@ -79,6 +82,7 @@ function load(): Db {
       // Stores saved before categories and brands moved into the database.
       db.categories ??= structuredClone(seedCategories)
       db.brands ??= structuredClone(seedBrands)
+      db.cards ??= {}
       return db
     } catch {
       /* fall through to seed */
@@ -326,7 +330,7 @@ export function createOrder(
 
   const created = args.at ?? now()
   const seq = ++db.seq
-  const bkash = args.paymentMethod === 'BKASH'
+  const prepaid = args.paymentMethod !== 'COD'
   const order: Order = {
     id: `ord-${seq}`,
     number: orderNumber(seq, new Date(created)),
@@ -334,9 +338,9 @@ export function createOrder(
     customerMobile: args.customer.mobile,
     createdAt: created,
     updatedAt: created,
-    status: bkash ? 'AWAITING_PAYMENT' : 'AWAITING_VERIFICATION',
+    status: prepaid ? 'AWAITING_PAYMENT' : 'AWAITING_VERIFICATION',
     paymentMethod: args.paymentMethod,
-    paymentStatus: bkash ? 'UNPAID' : 'COD_PENDING',
+    paymentStatus: prepaid ? 'UNPAID' : 'COD_PENDING',
     holdExpiresAt: addMs(HOLD_MINUTES * 60_000, Date.parse(created)),
     lines: q.lines.map((l) => ({
       productId: l.product.id,
@@ -361,7 +365,7 @@ export function createOrder(
     address,
     zoneId,
     deliveryAttempts: 0,
-    history: [{ status: bkash ? 'AWAITING_PAYMENT' : 'AWAITING_VERIFICATION', at: created }],
+    history: [{ status: prepaid ? 'AWAITING_PAYMENT' : 'AWAITING_VERIFICATION', at: created }],
   }
   db.orders.unshift(order)
   db.idempotency[args.idempotencyKey] = order.id
@@ -440,6 +444,7 @@ function seed(): Db {
     idempotency: {},
     otps: {},
     bkash: {},
+    cards: {},
     codBlacklist: ['01700000000'],
     deletionRequests: [],
     seq,

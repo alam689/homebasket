@@ -3,6 +3,7 @@ import { Layout } from './components/Layout'
 import { I18nProvider } from './lib/i18n'
 import Account from './pages/Account'
 import BkashPay from './pages/BkashPay'
+import CardPay from './pages/CardPay'
 import Cart from './pages/Cart'
 import Checkout from './pages/Checkout'
 import Home from './pages/Home'
@@ -40,6 +41,7 @@ export default function App() {
                       <Route path="cart" element={<Cart />} />
                       <Route path="checkout" element={<Checkout />} />
                       <Route path="pay/:orderId" element={<BkashPay />} />
+                      <Route path="pay/card/:orderId" element={<CardPay />} />
                       <Route path="orders" element={<Orders />} />
                       <Route path="orders/:id" element={<OrderDetail />} />
                       <Route path="orders/:id/return" element={<ReturnRequest />} />

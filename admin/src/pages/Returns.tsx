@@ -1,8 +1,8 @@
 import { adminApi, type ReturnRequest } from '@hb/shared'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Empty, Modal, PageHeader, Spinner, useAction } from '../components/ui'
-import { dt, money } from '../lib/format'
+import { ConfirmDialog, Empty, Modal, PageHeader, Spinner, useAction } from '../components/ui'
+import { dt, money, payLabel } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 import { useSession } from '../state/session'
 
@@ -20,6 +20,7 @@ export default function Returns() {
   const { data, reload } = useAsync(() => adminApi.listReturns(), [])
   const { data: orders } = useAsync(() => adminApi.listOrders(), [])
   const [receiving, setReceiving] = useState<ReturnRequest | null>(null)
+  const [deciding, setDeciding] = useState<{ ret: ReturnRequest; approve: boolean } | null>(null)
   if (!data) return <Spinner />
 
   return (
@@ -35,7 +36,7 @@ export default function Returns() {
                 return (
                   <tr key={r.id}>
                     <td className="td">{r.id}<span className="block text-xs text-slate-500">{dt(r.createdAt)}</span></td>
-                    <td className="td"><Link to={`/orders/${r.orderId}`} className="text-brand-800 hover:underline">{r.orderNumber}</Link><span className="block text-xs text-slate-500">{o?.paymentMethod}</span></td>
+                    <td className="td"><Link to={`/orders/${r.orderId}`} className="text-brand-800 hover:underline">{r.orderNumber}</Link><span className="block text-xs text-slate-500">{o && payLabel(o, true)}</span></td>
                     <td className="td text-xs">
                       {r.items.map((i) => (
                         <span key={i.variantId} className="block">
@@ -50,8 +51,8 @@ export default function Returns() {
                     <td className="td whitespace-nowrap">
                       {r.status === 'REQUESTED' && can('returns.manage') && (
                         <>
-                          <button type="button" className="btn-primary px-2 py-1 text-xs" onClick={() => run(() => adminApi.decideReturn(r.id, true, ''), 'Return approved. Arrange pickup.', reload)}>Approve</button>{' '}
-                          <button type="button" className="btn-danger px-2 py-1 text-xs" onClick={() => { const n = prompt('Reason for rejecting?'); if (n) void run(() => adminApi.decideReturn(r.id, false, n), 'Return rejected', reload) }}>Reject</button>
+                          <button type="button" className="btn-primary px-2 py-1 text-xs" onClick={() => setDeciding({ ret: r, approve: true })}>Approve</button>{' '}
+                          <button type="button" className="btn-danger px-2 py-1 text-xs" onClick={() => setDeciding({ ret: r, approve: false })}>Reject</button>
                         </>
                       )}
                       {r.status === 'APPROVED' && can('returns.manage') && <button type="button" className="btn-primary px-2 py-1 text-xs" onClick={() => setReceiving(r)}>Receive & inspect</button>}
@@ -64,6 +65,35 @@ export default function Returns() {
           </table>
         )}
       </div>
+      {deciding && (() => {
+        const { ret: r, approve } = deciding
+        const o = orders?.find((x) => x.id === r.orderId)
+        return (
+          <ConfirmDialog
+            title={`${approve ? 'Approve' : 'Reject'} return ${r.id}?`}
+            rows={[
+              { label: 'Order', value: r.orderNumber },
+              { label: 'Customer', value: o?.customerMobile ?? '—' },
+              { label: 'Requested', value: dt(r.createdAt) },
+              { label: 'Items', value: r.items.map((i) => <span key={i.variantId} className="block">{i.name.en} × {i.qty}</span>) },
+              { label: 'Reason', value: r.reason + (r.note ? ` · ${r.note}` : '') },
+              { label: 'Refund if accepted', value: money(r.refundPaisa) },
+              { label: 'Paid by', value: o ? payLabel(o) : '—' },
+            ]}
+            warning={approve ? 'The customer is told to send the items back. Arrange pickup; the refund is decided after inspection.' : 'The customer keeps the items and gets no refund. They see your reason.'}
+            note={approve ? { label: 'Note' } : { label: 'Reason for rejecting', required: true, placeholder: 'Outside the 7-day return window' }}
+            confirmLabel={approve ? 'Approve return' : 'Reject return'}
+            danger={!approve}
+            onCancel={() => setDeciding(null)}
+            onConfirm={(note) =>
+              run(() => adminApi.decideReturn(r.id, approve, note), approve ? 'Return approved. Arrange pickup.' : 'Return rejected', () => {
+                setDeciding(null)
+                reload()
+              })
+            }
+          />
+        )
+      })()}
       {receiving && <InspectDialog ret={receiving} onClose={() => setReceiving(null)} onDone={() => { setReceiving(null); reload() }} />}
     </div>
   )
@@ -72,12 +102,24 @@ export default function Returns() {
 function InspectDialog({ ret, onClose, onDone }: { ret: ReturnRequest; onClose: () => void; onDone: () => void }) {
   const run = useAction()
   const [dec, setDec] = useState(() => Object.fromEntries(ret.items.map((i) => [i.variantId, { restock: ret.reason === 'DAMAGED' || ret.reason === 'EXPIRED' ? 0 : i.qty, damaged: ret.reason === 'DAMAGED' || ret.reason === 'EXPIRED' ? i.qty : 0 }])))
-  const submit = async (e: FormEvent) => {
+  const [reviewing, setReviewing] = useState(false)
+  const submit = (e: FormEvent) => {
     e.preventDefault()
-    await run(() => adminApi.receiveReturn(ret.id, dec), 'Return received', onDone)
+    setReviewing(true)
   }
   return (
     <Modal title={`Inspect return ${ret.id}`} onClose={onClose}>
+      {reviewing && (
+        <ConfirmDialog
+          title="Confirm inspection?"
+          intro="Restocked units go back on sale now. Damaged units are recorded as damaged stock."
+          rows={ret.items.map((i) => ({ label: i.name.en, value: `${dec[i.variantId].restock} restock · ${dec[i.variantId].damaged} damaged`, warn: dec[i.variantId].damaged > 0 }))}
+          warning="This cannot be undone from here. Finance refunds the customer next."
+          confirmLabel="Confirm inspection"
+          onCancel={() => setReviewing(false)}
+          onConfirm={() => run(() => adminApi.receiveReturn(ret.id, dec), 'Return received', onDone)}
+        />
+      )}
       <form onSubmit={submit} className="space-y-3 text-sm">
         <table className="w-full">
           <thead><tr><th className="th">Item</th><th className="th text-right">Qty</th><th className="th text-right">Restock</th><th className="th text-right">Damaged</th></tr></thead>

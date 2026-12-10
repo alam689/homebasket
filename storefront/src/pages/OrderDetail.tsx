@@ -9,7 +9,7 @@ import { useAsync } from '../lib/useAsync'
 import { useAuth } from '../state/auth'
 import { useCatalog } from '../state/catalog'
 import { useToast } from '../state/toast'
-import type { Order } from '@hb/shared'
+import { cardLabel, type Order } from '@hb/shared'
 
 export default function OrderDetail() {
   const { id = '' } = useParams()
@@ -77,6 +77,9 @@ export default function OrderDetail() {
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn bg-pink-600 text-white hover:bg-pink-700" onClick={() => navigate(`/pay/${order.id}`)}>
                 {order.status === 'PAYMENT_FAILED' ? t('order.retryPay') : t('order.payNow')}
+              </button>
+              <button type="button" className="btn bg-slate-800 text-white hover:bg-slate-900" onClick={() => navigate(`/pay/card/${order.id}`)}>
+                {t('order.payCard')}
               </button>
               <button type="button" className="btn-outline" disabled={busy} onClick={() => run(() => api.switchToCod(order.id))}>
                 {t('order.switchCod')}
@@ -174,7 +177,7 @@ export default function OrderDetail() {
       <aside className="space-y-4">
         <section className="card space-y-2 p-5 text-sm">
           <h2 className="font-semibold">{t('order.payment')}</h2>
-          <p>{order.paymentMethod === 'BKASH' ? t('checkout.bkash') : t('checkout.cod')} · <PaymentBadge status={order.paymentStatus} /></p>
+          <p>{order.paymentMethod === 'BKASH' ? t('checkout.bkash') : order.paymentMethod === 'CARD' ? (order.card ? cardLabel(order.card) : t('checkout.card')) : t('checkout.cod')} · <PaymentBadge status={order.paymentStatus} /></p>
           <h2 className="pt-2 font-semibold">{t('order.deliverTo')}</h2>
           <p>{order.address.recipientName} · {order.address.mobile}</p>
           <p className="text-slate-600"><AddressText a={order.address} /></p>

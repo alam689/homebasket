@@ -26,6 +26,7 @@ import {
 import {
   ApiError,
   type Address,
+  type CardSummary,
   type CartLine,
   type ConsentRecord,
   type Customer,
@@ -56,6 +57,21 @@ function ownOrder(db: Db, id: string): Order {
   const c = requireCustomer(db)
   const o = db.orders.find((x) => x.id === id && x.customerMobile === c.mobile)
   if (!o) throw new ApiError('NOT_FOUND', 'Order not found.')
+  return o
+}
+
+/**
+ * Open (or reopen after a failure) a prepaid payment. The customer may switch between bKash and
+ * card until one succeeds.
+ */
+function startPrepaid(db: Db, id: string, method: 'BKASH' | 'CARD'): Order {
+  const o = ownOrder(db, id)
+  if (o.status === 'PAYMENT_FAILED') {
+    transition(o, 'AWAITING_PAYMENT', 'Payment retried.')
+    o.holdExpiresAt = addMs(HOLD_MINUTES * 60_000)
+  }
+  if (o.status !== 'AWAITING_PAYMENT') throw new ApiError('INVALID_STATE', 'Order is not awaiting payment.')
+  o.paymentMethod = method
   return o
 }
 
@@ -257,12 +273,7 @@ export const customerApi = {
   bkashCreate: (id: string) =>
     call(() =>
       tx((db) => {
-        const o = ownOrder(db, id)
-        if (o.status === 'PAYMENT_FAILED') {
-          transition(o, 'AWAITING_PAYMENT', 'Payment retried.')
-          o.holdExpiresAt = addMs(HOLD_MINUTES * 60_000)
-        }
-        if (o.status !== 'AWAITING_PAYMENT') throw new ApiError('INVALID_STATE', 'Order is not awaiting payment.')
+        const o = startPrepaid(db, id, 'BKASH')
         const paymentID = `TR${Date.now().toString(36).toUpperCase()}`
         db.bkash[paymentID] = { orderId: o.id, amount: o.totalPaisa }
         return { paymentID, amountPaisa: o.totalPaisa, orderNumber: o.number }
@@ -297,6 +308,53 @@ export const customerApi = {
         } else {
           o.paymentStatus = 'FAILED'
           transition(o, 'PAYMENT_FAILED', p.outcome ? 'bKash reported failure.' : 'Payment not completed.')
+        }
+        return o
+      }),
+    ),
+
+  // ---- card (hosted card gateway, simulated) ----
+  cardCreate: (id: string) =>
+    call(() =>
+      tx((db) => {
+        const o = startPrepaid(db, id, 'CARD')
+        const paymentID = `CD${Date.now().toString(36).toUpperCase()}`
+        db.cards[paymentID] = { orderId: o.id, amount: o.totalPaisa }
+        return { paymentID, amountPaisa: o.totalPaisa, orderNumber: o.number }
+      }),
+    ),
+
+  /**
+   * What the gateway's hosted page reports back: the outcome and a card summary. The full card
+   * number, expiry and CVV stay with the gateway and never reach this store.
+   */
+  cardGatewaySubmit: (paymentID: string, outcome: 'success' | 'failure', card?: CardSummary) =>
+    call(() =>
+      tx((db) => {
+        const p = db.cards[paymentID]
+        if (!p) throw new ApiError('NOT_FOUND', 'Unknown payment.')
+        if (card && (!/^\d{4}$/.test(card.last4) || !['DEBIT', 'CREDIT'].includes(card.type))) throw new ApiError('CARD', 'Invalid card summary.')
+        p.outcome = outcome
+        p.card = card && { type: card.type, brand: card.brand, last4: card.last4 }
+        return true
+      }),
+    ),
+
+  /** Backend check with the gateway before the order changes, as with bKash. */
+  cardVerify: (paymentID: string) =>
+    call(() =>
+      tx((db) => {
+        const p = db.cards[paymentID]
+        if (!p) throw new ApiError('NOT_FOUND', 'Unknown payment.')
+        const o = ownOrder(db, p.orderId)
+        if (o.status !== 'AWAITING_PAYMENT') return o
+        if (p.outcome === 'success' && p.amount === o.totalPaisa && p.card) {
+          o.paymentStatus = 'PAID'
+          o.card = p.card
+          confirm(o, `Card ${paymentID}`)
+        } else {
+          o.paymentStatus = 'FAILED'
+          transition(o, 'PAYMENT_FAILED', p.outcome ? 'Card payment declined.' : 'Payment not completed.')
         }
         return o
       }),

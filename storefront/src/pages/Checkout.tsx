@@ -56,7 +56,7 @@ export default function Checkout() {
         { lines: cart.lines, addressId: selected.id, paymentMethod: effectiveMethod, coupon: cart.coupon || undefined },
         idemKey,
       )
-      setPlacedPath(order.paymentMethod === 'BKASH' ? `/pay/${order.id}` : `/orders/${order.id}`)
+      setPlacedPath(order.paymentMethod === 'BKASH' ? `/pay/${order.id}` : order.paymentMethod === 'CARD' ? `/pay/card/${order.id}` : `/orders/${order.id}`)
       cart.clear()
       catalog.reload()
     } catch (e) {
@@ -108,18 +108,18 @@ export default function Checkout() {
 
         <section className="card space-y-3 p-5">
           <h2 className="font-semibold">{t('checkout.payment')}</h2>
-          {(['BKASH', 'COD'] as const).map((m) => {
+          {(['BKASH', 'CARD', 'COD'] as const).map((m) => {
             const disabled = m === 'COD' && codBlocked
             return (
               <label key={m} className={`flex gap-3 rounded-lg border p-3 text-sm ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${effectiveMethod === m ? 'border-brand-600 bg-brand-50' : 'border-slate-200'}`}>
                 <input type="radio" name="pay" className="mt-1 accent-brand-700" disabled={disabled} checked={effectiveMethod === m} onChange={() => setMethod(m)} />
                 <span>
-                  <span className="font-semibold">{m === 'BKASH' ? <span className="text-pink-600">{t('checkout.bkash')}</span> : t('checkout.cod')}</span>
+                  <span className="font-semibold">{m === 'BKASH' ? <span className="text-pink-600">{t('checkout.bkash')}</span> : m === 'CARD' ? <>{t('checkout.card')} <span className="ml-1 text-xs font-normal text-slate-500">Visa · Mastercard · Amex · UnionPay</span></> : t('checkout.cod')}</span>
                   <br />
                   <span className="text-slate-600">
                     {disabled
                       ? `${t('checkout.codBlocked')}${cod?.reason === 'COD_LIMIT' ? ` (≤ ${money(cod.limitPaisa)})` : ''}`
-                      : t(m === 'BKASH' ? 'checkout.bkashHint' : 'checkout.codHint')}
+                      : t(m === 'BKASH' ? 'checkout.bkashHint' : m === 'CARD' ? 'checkout.cardHint' : 'checkout.codHint')}
                   </span>
                 </span>
               </label>

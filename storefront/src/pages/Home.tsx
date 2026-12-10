@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { ProductGrid } from '../components/ProductCard'
-import { Spinner } from '../components/ui'
+import { CategoryIcon, Spinner } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 import { useCatalog } from '../state/catalog'
 
@@ -54,7 +54,7 @@ export default function Home() {
         <div className="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           {categories.map((c) => (
             <Link key={c.id} to={`/c/${c.slug}`} className="card flex flex-col items-center gap-2 px-2 py-4 text-center hover:border-brand-500 hover:shadow">
-              <span className="text-3xl">{c.icon}</span>
+              <span className="flex h-9 items-center text-3xl"><CategoryIcon icon={c.icon} className="size-9" /></span>
               <span className="text-xs font-medium leading-tight text-slate-700">{L(c.name)}</span>
             </Link>
           ))}

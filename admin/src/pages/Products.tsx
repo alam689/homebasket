@@ -1,6 +1,6 @@
 import { adminApi, photosOf, photoUrl, type Product, type Variant } from '@hb/shared'
 import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
-import { Alert, Modal, PageHeader, Spinner, useAction, Thumb } from '../components/ui'
+import { Alert, ConfirmDialog, Modal, PageHeader, Spinner, useAction, Thumb } from '../components/ui'
 import { money, toPaisa } from '../lib/format'
 import { imageToDataUrl } from '../lib/image'
 import { useToast } from '../state/toast'
@@ -80,6 +80,7 @@ export default function Products() {
           initial={editing}
           categories={data.categories}
           brands={data.brands}
+          stockCost={Object.fromEntries(Object.entries(data.stock).map(([id, s]) => [id, s.avgCostPaisa]))}
           onClose={() => setEditing(null)}
           onSaved={() => {
             setEditing(null)
@@ -91,8 +92,10 @@ export default function Products() {
   )
 }
 
-function ProductForm({ initial, categories, brands, onClose, onSaved }: {
+function ProductForm({ initial, categories, brands, stockCost, onClose, onSaved }: {
   initial: Product
+  /** Average cost per variant id, to flag prices below cost. */
+  stockCost: Record<string, number>
   categories: { id: string; name: { en: string } }[]
   brands: { id: string; name: { en: string } }[]
   onClose: () => void
@@ -107,13 +110,27 @@ function ProductForm({ initial, categories, brands, onClose, onSaved }: {
   const set = <K extends keyof Product>(k: K, v: Product[K]) => setP((x) => ({ ...x, [k]: v }))
   const setVar = (i: number, patch: Partial<Variant>) => setP((x) => ({ ...x, variants: x.variants.map((v, j) => (j === i ? { ...v, ...patch } : v)) }))
 
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    const variants = p.variants.map((v, i) => ({
+  const [review, setReview] = useState<Variant[] | null>(null)
+  const variantsWithPrices = () =>
+    p.variants.map((v, i) => ({
       ...v,
       pricePaisa: toPaisa(prices[i]?.price ?? ''),
       mrpPaisa: prices[i]?.mrp ? toPaisa(prices[i].mrp) : undefined,
     }))
+  /** Existing variants whose price or MRP changed: these go to approval. */
+  const priceChanges = (variants: Variant[]) =>
+    variants.flatMap((v) => {
+      const old = initial.variants.find((x) => x.id && x.id === v.id)
+      return old && (old.pricePaisa !== v.pricePaisa || old.mrpPaisa !== v.mrpPaisa) ? [{ old, v }] : []
+    })
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const variants = variantsWithPrices()
+    if (priceChanges(variants).length) setReview(variants)
+    else void save(variants)
+  }
+  const save = async (variants: Variant[]) => {
     const slug = p.slug || p.name.en.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
     await run(
       () => adminApi.saveProduct({ ...p, slug, variants }),
@@ -127,6 +144,20 @@ function ProductForm({ initial, categories, brands, onClose, onSaved }: {
 
   return (
     <Modal title={isNew ? 'New product' : `Edit ${initial.name.en}`} onClose={onClose} wide>
+      {review && (
+        <ConfirmDialog
+          title="Send price changes for approval?"
+          intro="These prices stay as they are until a second person approves. Your other edits save now."
+          rows={priceChanges(review).map(({ old, v }) => {
+            const cost = stockCost[v.id] ?? 0
+            const mrp = old.mrpPaisa !== v.mrpPaisa ? ` · MRP ${old.mrpPaisa ? money(old.mrpPaisa) : 'none'} → ${v.mrpPaisa ? money(v.mrpPaisa) : 'none'}` : ''
+            return { label: `${v.sku} · ${v.label.en}`, value: `${money(old.pricePaisa)} → ${money(v.pricePaisa)}${mrp}${cost && v.pricePaisa < cost ? ` (below cost ${money(cost)})` : ''}`, warn: !!cost && v.pricePaisa < cost }
+          })}
+          confirmLabel="Save and send for approval"
+          onCancel={() => setReview(null)}
+          onConfirm={() => save(review)}
+        />
+      )}
       <form onSubmit={submit} className="space-y-4 text-sm">
         <div className="grid gap-3 sm:grid-cols-2">
           <label><span className="label">Name (English)</span><input className="input" value={p.name.en} onChange={(e) => set('name', { ...p.name, en: e.target.value })} required /></label>

@@ -1,7 +1,7 @@
 import { adminApi, handoverState, slaState, type Approval, type Order } from '@hb/shared'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Empty, OrderSla, PageHeader, SlaBadge, Spinner, StatusBadge, useAction } from '../components/ui'
+import { ConfirmDialog, Empty, OrderSla, PageHeader, SlaBadge, Spinner, StatusBadge, useAction } from '../components/ui'
 import { dt, money } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 import { useSession } from '../state/session'
@@ -15,6 +15,7 @@ export function Approvals() {
   const [tab, setTab] = useState<'PENDING' | 'DONE'>('PENDING')
   const { data, reload } = useAsync(() => adminApi.listApprovals(), [])
   const { data: people } = useAsync(() => adminApi.staffList(), [])
+  const [deciding, setDeciding] = useState<{ approval: (typeof rows)[number]; approve: boolean } | null>(null)
   if (!data) return <Spinner />
   const who = (id?: string) => people?.find((p) => p.id === id)?.name ?? id ?? '—'
   const rows = data.filter((a) => (tab === 'PENDING' ? a.status === 'PENDING' : a.status !== 'PENDING'))
@@ -50,8 +51,8 @@ export function Approvals() {
                           <span className="text-xs text-slate-500">Your request: another approver must decide</span>
                         ) : (
                           <>
-                            <button type="button" className="btn-primary px-2 py-1 text-xs" onClick={() => run(() => adminApi.decide(a.id, true, ''), 'Approved and applied', reload)}>Approve</button>{' '}
-                            <button type="button" className="btn-danger px-2 py-1 text-xs" onClick={() => { const n = prompt('Reason for rejecting?'); if (n !== null) void run(() => adminApi.decide(a.id, false, n), 'Rejected', reload) }}>Reject</button>
+                            <button type="button" className="btn-primary px-2 py-1 text-xs" onClick={() => setDeciding({ approval: a, approve: true })}>Approve</button>{' '}
+                            <button type="button" className="btn-danger px-2 py-1 text-xs" onClick={() => setDeciding({ approval: a, approve: false })}>Reject</button>
                           </>
                         )
                       ) : (
@@ -67,8 +68,43 @@ export function Approvals() {
           </table>
         )}
       </div>
+      {deciding && (() => {
+        const { approval: a, approve } = deciding
+        const belowCost = a.details.some((d) => d.warn)
+        return (
+          <ConfirmDialog
+            title={`${approve ? 'Approve' : 'Reject'} ${KIND_LABEL[a.kind].toLowerCase()}?`}
+            intro={<>Requested by <b>{who(a.requestedBy)}</b> on {dt(a.requestedAt)}.</>}
+            rows={[
+              { label: 'Request', value: a.summary },
+              ...a.details,
+            ]}
+            warning={
+              approve
+                ? <>{APPLY_NOTE[a.kind]}{belowCost && <> <b>Check the highlighted figures before approving.</b></>}</>
+                : 'Nothing changes. The requester sees your reason.'
+            }
+            note={approve ? { label: 'Note' } : { label: 'Reason for rejecting', required: true, placeholder: 'Price not agreed with supplier' }}
+            confirmLabel={approve ? 'Approve and apply' : 'Reject request'}
+            danger={!approve}
+            onCancel={() => setDeciding(null)}
+            onConfirm={(note) =>
+              run(() => adminApi.decide(a.id, approve, note), approve ? 'Approved and applied' : 'Rejected', () => {
+                setDeciding(null)
+                reload()
+              })
+            }
+          />
+        )
+      })()}
     </div>
   )
+}
+
+const APPLY_NOTE: Record<Approval['kind'], string> = {
+  REFUND: 'The refund is marked paid. Send the money to the account shown.',
+  STOCK_ADJUSTMENT: 'Stock changes now and a movement is posted.',
+  PRICE_CHANGE: 'The new price goes live on the storefront now.',
 }
 
 export function Customers() {

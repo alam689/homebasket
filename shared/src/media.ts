@@ -7,6 +7,9 @@ export const photosOf = (slug: string): string[] => PHOTOS[slug] ?? []
 export const productPhotos = (p: { slug: string; uploadedPhotos?: string[] }): string[] =>
   p.uploadedPhotos?.length ? p.uploadedPhotos : photosOf(p.slug)
 
+/** True when a category icon is an uploaded image rather than an emoji. */
+export const isImageIcon = (icon: string): boolean => /^(data:image\/|https?:|\/)/.test(icon)
+
 /**
  * Turns a stored photo path into a URL. Photos live under the storefront's site root; the admin
  * app is served from <root>/admin/, so its base is trimmed back to the root.

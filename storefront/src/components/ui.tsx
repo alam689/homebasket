@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '../lib/i18n'
-import { photoUrl, type OrderStatus, type PaymentStatus } from '@hb/shared'
+import { isImageIcon, photoUrl, type OrderStatus, type PaymentStatus } from '@hb/shared'
+
+/** A category icon: an emoji, or an uploaded image sized by className. */
+export function CategoryIcon({ icon, className }: { icon: string; className: string }) {
+  return isImageIcon(icon) ? <img src={icon} alt="" className={`inline-block object-contain align-[-0.15em] ${className}`} /> : <>{icon}</>
+}
 
 export function ProductImage({ image, photo, bg, size = 'md' }: { image: string; photo?: string; bg: string; size?: 'sm' | 'md' | 'lg' }) {
   const cls = { sm: 'h-14 w-14 text-2xl', md: 'aspect-square w-full text-6xl', lg: 'aspect-square w-full text-9xl' }[size]

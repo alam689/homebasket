@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
 import { useI18n } from '../lib/i18n'
+import { CategoryIcon } from './ui'
 import { useAuth } from '../state/auth'
 import { useCart } from '../state/cart'
 import { useCatalog } from '../state/catalog'
@@ -124,7 +125,7 @@ function CategoryNav() {
               `whitespace-nowrap rounded-full px-3 py-1 ${isActive ? 'bg-navy-900 text-white' : 'text-slate-600 hover:bg-navy-50 hover:text-navy-900'}`
             }
           >
-            {c.icon} {L(c.name)}
+            <CategoryIcon icon={c.icon} className="size-4" /> {L(c.name)}
           </NavLink>
         ))}
       </div>

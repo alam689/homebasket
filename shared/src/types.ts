@@ -15,6 +15,7 @@ export interface Category {
   id: string
   slug: string
   name: Localized
+  /** An emoji, or an uploaded image as a data URL (see isImageIcon). */
   icon: string
 }
 
@@ -110,7 +111,17 @@ export interface Address {
 
 // ---------- Orders ----------
 
-export type PaymentMethod = 'COD' | 'BKASH'
+export type PaymentMethod = 'COD' | 'BKASH' | 'CARD'
+
+export type CardType = 'DEBIT' | 'CREDIT'
+export type CardBrand = 'VISA' | 'MASTERCARD' | 'AMEX' | 'UNIONPAY' | 'OTHER'
+
+/** All we keep of a card: never the full number, expiry or CVV. */
+export interface CardSummary {
+  type: CardType
+  brand: CardBrand
+  last4: string
+}
 
 /**
  * Customer-visible order states. One reservation point: stock is held when the
@@ -176,6 +187,8 @@ export interface Order {
   status: OrderStatus
   paymentMethod: PaymentMethod
   paymentStatus: PaymentStatus
+  /** The card that paid, for CARD orders. */
+  card?: CardSummary
   /** Stock hold expiry while awaiting payment or verification. */
   holdExpiresAt?: string
   lines: OrderLine[]
@@ -308,6 +321,13 @@ export interface Staff {
 
 export type ApprovalKind = 'REFUND' | 'STOCK_ADJUSTMENT' | 'PRICE_CHANGE'
 
+/** One line of what an approval changes, shown to the approver. warn marks a figure to check. */
+export interface ApprovalDetail {
+  label: string
+  value: string
+  warn?: boolean
+}
+
 export interface Approval {
   id: string
   kind: ApprovalKind
@@ -331,7 +351,7 @@ export interface Refund {
   orderNumber: string
   returnId?: string
   amountPaisa: Paisa
-  method: 'BKASH' | 'BANK' | 'CASH'
+  method: 'BKASH' | 'CARD' | 'BANK' | 'CASH'
   account?: string
   status: 'PENDING_APPROVAL' | 'PAID' | 'REJECTED'
   createdAt: string

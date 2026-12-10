@@ -193,7 +193,7 @@ function PackDialog({ order, onClose, onDone }: DialogProps) {
         {short > 0 && (
           <Alert tone="warn">
             {short} unit(s) short. They will be cancelled and their reservation released.
-            {order.paymentMethod === 'BKASH' ? ' A partial refund becomes due.' : ' The COD amount is reduced.'}
+            {order.paymentMethod !== 'COD' ? ' A partial refund becomes due.' : ' The COD amount is reduced.'}
           </Alert>
         )}
         <div className="flex gap-2">

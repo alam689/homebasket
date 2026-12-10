@@ -1,5 +1,5 @@
 import { photoUrl, slaState, type Order, type OrderStatus, type PaymentStatus, type SlaState } from '@hb/shared'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useToast } from '../state/toast'
 
@@ -115,12 +115,22 @@ export function Empty({ children }: { children: ReactNode }) {
   return <div className="px-4 py-12 text-center text-sm text-slate-500">{children}</div>
 }
 
+/** Open modals, innermost last: Escape closes only the top one. */
+const openModals: object[] = []
+
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  const [self] = useState(() => ({}))
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    openModals.push(self)
+    return () => {
+      openModals.splice(openModals.indexOf(self), 1)
+    }
+  }, [self])
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && openModals[openModals.length - 1] === self && onClose()
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, self])
   return (
     <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-slate-900/40 p-4 pt-16" onMouseDown={onClose}>
       <div role="dialog" aria-modal aria-label={title} className={`card w-full ${wide ? 'max-w-3xl' : 'max-w-lg'} shadow-xl`} onMouseDown={(e) => e.stopPropagation()}>
@@ -133,6 +143,69 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
         <div className="p-5">{children}</div>
       </div>
     </div>
+  )
+}
+
+export interface ConfirmRow {
+  label: string
+  value: ReactNode
+  /** Highlight a figure the person should check, such as a price below cost. */
+  warn?: boolean
+}
+
+/**
+ * Second step before anything that creates or decides an approval: show exactly what will
+ * happen and ask for an explicit confirm. Render it beside a form, never inside one.
+ */
+export function ConfirmDialog({ title, intro, rows, warning, note, confirmLabel, danger, onConfirm, onCancel }: {
+  title: string
+  intro?: ReactNode
+  rows: ConfirmRow[]
+  warning?: ReactNode
+  /** Ask for a note; required notes block confirm until filled in. */
+  note?: { label: string; required?: boolean; placeholder?: string }
+  confirmLabel: string
+  danger?: boolean
+  onConfirm: (note: string) => Promise<unknown> | void
+  onCancel: () => void
+}) {
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const blocked = busy || (!!note?.required && !text.trim())
+  const go = async () => {
+    if (blocked) return
+    setBusy(true)
+    try {
+      await onConfirm(text.trim())
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Modal title={title} onClose={busy ? () => {} : onCancel}>
+      <div className="space-y-3 text-sm">
+        {intro && <p>{intro}</p>}
+        <dl className="divide-y divide-slate-100 rounded-md border border-slate-200">
+          {rows.map((r) => (
+            <div key={r.label} className={`grid grid-cols-[11rem_1fr] gap-2 px-3 py-1.5 ${r.warn ? 'bg-red-50' : ''}`}>
+              <dt className="text-slate-500">{r.label}</dt>
+              <dd className={`font-medium ${r.warn ? 'text-red-700' : 'text-slate-900'}`}>{r.value}</dd>
+            </div>
+          ))}
+        </dl>
+        {warning && <Alert tone="warn">{warning}</Alert>}
+        {note && (
+          <label className="block">
+            <span className="label">{note.label}{note.required ? '' : ' (optional)'}</span>
+            <textarea className="input" rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder={note.placeholder} autoFocus />
+          </label>
+        )}
+        <div className="flex gap-2">
+          <button type="button" className={danger ? 'btn-danger' : 'btn-primary'} disabled={blocked} onClick={go}>{busy ? 'Working…' : confirmLabel}</button>
+          <button type="button" className="btn-outline" disabled={busy} onClick={onCancel}>Go back</button>
+        </div>
+      </div>
+    </Modal>
   )
 }
 

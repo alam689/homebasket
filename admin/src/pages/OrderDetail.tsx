@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { OrderActionBar } from '../components/OrderActions'
 import { Alert, OrderSla, PageHeader, PaymentBadge, SlaBadge, Spinner, STATUS_LABEL, StatusBadge, Thumb } from '../components/ui'
-import { courierName, dt, money } from '../lib/format'
+import { courierName, dt, money, payLabel } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 
 export default function OrderDetail() {
@@ -29,11 +29,12 @@ export default function OrderDetail() {
 
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge status={o.status} packed={o.packed} />
+        <span className="text-sm text-slate-600">{payLabel(o)}</span>
         <PaymentBadge status={o.paymentStatus} />
         {blacklisted && <span className="rounded bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-800">Customer blocked from COD</span>}
       </div>
 
-      {o.status === 'AWAITING_PAYMENT' && <Alert tone="warn">Waiting for the customer’s bKash payment. Stock is held until {dt(o.holdExpiresAt)}.</Alert>}
+      {o.status === 'AWAITING_PAYMENT' && <Alert tone="warn">Waiting for the customer’s {o.paymentMethod === 'CARD' ? 'card' : 'bKash'} payment. Stock is held until {dt(o.holdExpiresAt)}.</Alert>}
       {(o.refundDuePaisa ?? 0) > 0 && o.paymentStatus === 'REFUND_PENDING' && (
         <Alert tone="warn">Refund due: {money(o.refundDuePaisa!)}. Finance initiates it under Refunds; a second person approves.</Alert>
       )}

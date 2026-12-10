@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { OrderActionBar } from '../components/OrderActions'
 import { Empty, OrderSla, PageHeader, PaymentBadge, SlaBadge, Spinner, STATUS_LABEL, StatusBadge } from '../components/ui'
-import { ago, courierName, money } from '../lib/format'
+import { ago, courierName, money, payLabel } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 
 export default function Orders() {
@@ -37,6 +37,7 @@ export default function Orders() {
           <option value="">All payment methods</option>
           <option value="COD">Cash on delivery</option>
           <option value="BKASH">bKash</option>
+          <option value="CARD">Card (debit / credit)</option>
         </select>
       </div>
       <OrderTable orders={rows} onChange={reload} />
@@ -80,7 +81,7 @@ export function OrderTable({ orders, onChange, showActions = true }: { orders: O
                 </td>
                 <td className="td text-right font-semibold tabular-nums">{money(o.totalPaisa)}</td>
                 <td className="td">
-                  <span className="block text-xs text-slate-500">{o.paymentMethod === 'BKASH' ? 'bKash' : 'COD'}</span>
+                  <span className="block text-xs text-slate-500">{payLabel(o, true)}</span>
                   <PaymentBadge status={o.paymentStatus} />
                 </td>
                 <td className="td">
