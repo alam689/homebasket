@@ -5,8 +5,8 @@ import type { OrderStatus, PaymentStatus } from '@hb/shared'
 export function ProductImage({ image, bg, size = 'md' }: { image: string; bg: string; size?: 'sm' | 'md' | 'lg' }) {
   const cls = { sm: 'h-14 w-14 text-2xl', md: 'aspect-square w-full text-6xl', lg: 'aspect-square w-full text-9xl' }[size]
   return (
-    <div className={`flex items-center justify-center rounded-lg ${cls}`} style={{ backgroundColor: bg }} aria-hidden>
-      {image}
+    <div className={`flex items-center justify-center overflow-hidden rounded-lg ${cls}`} style={{ backgroundColor: bg }} aria-hidden>
+      {/^(https?:|\/|data:)/.test(image) ? <img src={image} alt="" className="h-full w-full object-cover" /> : image}
     </div>
   )
 }

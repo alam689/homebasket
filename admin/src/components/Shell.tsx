@@ -64,7 +64,7 @@ export function Shell() {
     <div className="flex min-h-screen">
       <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col overflow-y-auto bg-linear-to-b from-navy-950 to-navy-900 text-navy-100/80 md:flex">
         <div className="flex items-center gap-2 px-4 py-4">
-          <BrandMark className="h-7 w-9 text-white" />
+          <BrandMark className="h-8 w-[2.9rem] text-white" />
           <span className="font-brand text-lg font-semibold text-white">
             Homebusket <span className="eyebrow font-sans font-normal text-brand-300">Admin</span>
           </span>

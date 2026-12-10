@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ProductGrid } from '../components/ProductCard'
-import { Empty, ProductImage, QtyStepper, Spinner } from '../components/ui'
+import { ProductGallery } from '../components/Gallery'
+import { Empty, QtyStepper, Spinner } from '../components/ui'
 import { useI18n } from '../lib/i18n'
 import { MAX_QTY_PER_LINE, useCart } from '../state/cart'
 import { useCatalog } from '../state/catalog'
@@ -42,9 +43,22 @@ export default function ProductDetail() {
       </nav>
 
       <div className="grid gap-8 md:grid-cols-2">
-        <div className="card p-4">
-          <ProductImage image={product.image} bg={product.bg} size="lg" />
-        </div>
+        <ProductGallery
+          key={product.id}
+          product={product}
+          name={L(product.name)}
+          actions={
+            <button
+              type="button"
+              onClick={() => wish.toggle(product.id)}
+              aria-pressed={wish.has(product.id)}
+              aria-label={t('nav.wishlist')}
+              className={`grid size-10 place-items-center rounded-full bg-white/95 text-xl leading-none shadow-md ring-1 ring-slate-900/5 transition hover:scale-105 ${wish.has(product.id) ? 'text-red-600' : 'text-navy-900 hover:text-red-500'}`}
+            >
+              {wish.has(product.id) ? '♥' : '♡'}
+            </button>
+          }
+        />
         <div className="space-y-5">
           <div>
             <h1 className="text-2xl font-bold sm:text-3xl">{L(product.name)}</h1>

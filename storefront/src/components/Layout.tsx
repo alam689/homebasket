@@ -11,8 +11,8 @@ import { BrandMark } from './BrandMark'
 function Logo({ light = false }: { light?: boolean }) {
   return (
     <Link to="/" className="flex shrink-0 items-center gap-2" aria-label="Homebusket home">
-      <BrandMark className={`h-8 w-10 ${light ? 'text-white' : 'text-logo'}`} />
-      <span className={`font-brand text-xl font-semibold ${light ? 'text-white' : 'text-logo-ink'}`}>Homebusket</span>
+      <BrandMark className={`h-7 w-10 sm:h-9 sm:w-[3.25rem] ${light ? 'text-white' : 'text-logo'}`} />
+      <span className={`font-brand text-lg font-semibold sm:text-xl ${light ? 'text-white' : 'text-logo-ink'}`}>Homebusket</span>
     </Link>
   )
 }
