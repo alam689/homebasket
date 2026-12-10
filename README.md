@@ -78,8 +78,8 @@ Staff sign in with email and password. Passwords are stored as salted PBKDF2-SHA
 - Changing a password signs that account out on its other devices.
 - **Staff accounts** (super admin) creates accounts, edits name, email and role, and disables people who leave. Accounts are disabled, never deleted, so the audit log keeps their name. Disabling ends their sessions. Nobody can change their own role or disable themselves, and one active super admin always remains.
 - New accounts, forgotten passwords and locked accounts get a temporary password from the same page. The person must choose their own password when they sign in.
-- **With the API server:** the seed accounts have no passwords. On first start the server gives the super admin a one-time password and prints it to the console once. To reset any account from the terminal, stop the server and run `npm --prefix server run staff-password -- <email>`.
-- **Browser-only demo (GitHub Pages):** every account uses the password `demo1234`, shown on the sign-in page.
+- **With the API server:** the seed accounts have no passwords. On first start the server gives the super admin a one-time password and prints it to the console once. To set passwords from the terminal, stop the server and run `npm --prefix server run staff-password -- <email> [password]`, or `-- --all 'hb1234#'` for every active account. Accounts set this way must choose their own password at their next sign-in.
+- **Browser-only demo (GitHub Pages):** every account uses the password `hb1234#`, shown on the sign-in page.
 
 ## Demo staff accounts (admin)
 

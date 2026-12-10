@@ -12,7 +12,7 @@
  */
 import { brands as seedBrands, categories as seedCategories, products as seedProducts, seedStock } from './data/catalog'
 import { productPhotos } from './media'
-import { DEMO_PASSWORD_HASH } from './password'
+import { DEMO_PASSWORD_HASH, OLD_DEMO_PASSWORD_HASH } from './password'
 import { runtime } from './runtime'
 import { areas, zoneById } from './data/locations'
 import {
@@ -83,7 +83,7 @@ function load(): Db {
     db.brands ??= structuredClone(seedBrands)
     db.cards ??= {}
     // Demo stores saved before staff passwords existed.
-    if (runtime.demo) for (const s of db.staff) s.passwordHash ??= DEMO_PASSWORD_HASH
+    if (runtime.demo) for (const s of db.staff) if (!s.passwordHash || s.passwordHash === OLD_DEMO_PASSWORD_HASH) s.passwordHash = DEMO_PASSWORD_HASH
     // The COD-blocked demo customer was called "Blocked Buyer", which read like an error in the header.
     const blocked = db.customers['01700000000']
     if (blocked?.name === 'Blocked Buyer') {

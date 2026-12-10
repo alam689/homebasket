@@ -11,9 +11,11 @@ export const PASSWORD_MIN = 8
 export const PASSWORD_MAX = 128
 
 /** Shared password of the staff accounts in the browser-only demo (GitHub Pages). */
-export const DEMO_PASSWORD = 'demo1234'
+export const DEMO_PASSWORD = 'hb1234#'
 /** hashPassword(DEMO_PASSWORD), computed once so seeding stays synchronous. */
-export const DEMO_PASSWORD_HASH = 'pbkdf2-sha256$600000$SIYTDMAW1NfKyIQ0ADUujA==$JZ1xrYPpGne/sxQH+AJ0vBowuxDh3RGTsyz73/dE5+E='
+export const DEMO_PASSWORD_HASH = 'pbkdf2-sha256$600000$5fjCgJV2QWMWXmBV3S2WFQ==$vOC933PKJyxSiuxM+77sJxr4anRD4TRcToKmpyXUSdU='
+/** Hash of the earlier demo password, demo1234: browser data saved with it is moved to the new one. */
+export const OLD_DEMO_PASSWORD_HASH = 'pbkdf2-sha256$600000$SIYTDMAW1NfKyIQ0ADUujA==$JZ1xrYPpGne/sxQH+AJ0vBowuxDh3RGTsyz73/dE5+E='
 
 const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0))
