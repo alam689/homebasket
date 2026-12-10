@@ -133,7 +133,7 @@ export default function Checkout() {
         <ul className="max-h-64 space-y-2 overflow-auto">
           {q.lines.map(({ line, product, variant }) => (
             <li key={variant.id} className="flex items-center gap-3 text-sm">
-              <ProductImage image={product.image} bg={product.bg} size="sm" />
+              <ProductImage image={product.image} photo={product.photos[0]} bg={product.bg} size="sm" />
               <span className="flex-1">
                 {L(product.name)}
                 <span className="block text-xs text-slate-500">{L(variant.label)} × {num(line.qty)}</span>

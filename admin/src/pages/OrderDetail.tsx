@@ -2,7 +2,7 @@ import { adminApi, areaById, districtById, handoverState, upazilaById, zoneById 
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { OrderActionBar } from '../components/OrderActions'
-import { Alert, OrderSla, PageHeader, PaymentBadge, SlaBadge, Spinner, STATUS_LABEL, StatusBadge } from '../components/ui'
+import { Alert, OrderSla, PageHeader, PaymentBadge, SlaBadge, Spinner, STATUS_LABEL, StatusBadge, Thumb } from '../components/ui'
 import { courierName, dt, money } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 
@@ -52,7 +52,7 @@ export default function OrderDetail() {
               <tbody>
                 {o.lines.map((l) => (
                   <tr key={l.variantId}>
-                    <td className="td">{l.image} {l.name.en}<span className="block text-xs text-slate-500">{l.name.bn} · {l.variantLabel.en}</span></td>
+                    <td className="td"><Thumb image={l.image} photo={l.photo} bg={l.bg} />{l.name.en}<span className="block text-xs text-slate-500">{l.name.bn} · {l.variantLabel.en}</span></td>
                     <td className="td font-mono text-xs">{l.sku}</td>
                     <td className="td text-right tabular-nums">{money(l.unitPricePaisa)}</td>
                     <td className="td text-right">{l.qty}</td>

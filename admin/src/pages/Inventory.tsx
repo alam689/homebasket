@@ -1,7 +1,7 @@
-import { adminApi, type Product, type StockRow, type Variant } from '@hb/shared'
+import { adminApi, productPhotos, type Product, type StockRow, type Variant } from '@hb/shared'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Alert, Empty, Modal, PageHeader, Spinner, useAction } from '../components/ui'
+import { Alert, Empty, Modal, PageHeader, Spinner, useAction, Thumb } from '../components/ui'
 import { dt, money, toPaisa } from '../lib/format'
 import { useAsync } from '../lib/useAsync'
 import { useSession } from '../state/session'
@@ -66,7 +66,7 @@ export default function Inventory() {
                 const margin = r.stock.avgCostPaisa ? Math.round(((r.variant.pricePaisa - r.stock.avgCostPaisa) / r.variant.pricePaisa) * 100) : null
                 return (
                   <tr key={r.variant.id} className="hover:bg-slate-50">
-                    <td className="td">{r.product.image} {r.product.name.en}<span className="block text-xs text-slate-500">{r.variant.label.en}{!r.product.active && ' · inactive'}</span></td>
+                    <td className="td"><Thumb image={r.product.image} photo={productPhotos(r.product)[0]} bg={r.product.bg} />{r.product.name.en}<span className="block text-xs text-slate-500">{r.variant.label.en}{!r.product.active && ' · inactive'}</span></td>
                     <td className="td font-mono text-xs">{r.variant.sku}</td>
                     <td className="td text-right tabular-nums">{r.stock.onHand}</td>
                     <td className="td text-right tabular-nums text-slate-500">{r.stock.reserved}</td>

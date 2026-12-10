@@ -1,6 +1,7 @@
 export * from './types'
 export * from './money'
 export * from './search'
+export * from './media'
 export * from './data/catalog'
 export * from './data/locations'
 export { customerApi, MOBILE_RE } from './customerApi'

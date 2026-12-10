@@ -27,7 +27,7 @@ export default function Cart() {
         {q.lines.map(({ line, product, variant, available }) => (
           <div key={variant.id} className="card flex gap-4 p-3">
             <Link to={`/p/${product.slug}`}>
-              <ProductImage image={product.image} bg={product.bg} size="sm" />
+              <ProductImage image={product.image} photo={product.photos[0]} bg={product.bg} size="sm" />
             </Link>
             <div className="min-w-0 flex-1">
               <Link to={`/p/${product.slug}`} className="font-semibold hover:text-brand-700">{L(product.name)}</Link>

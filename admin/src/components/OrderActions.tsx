@@ -2,7 +2,7 @@ import { adminApi, CUSTOMER_CANCELLABLE, MAX_DELIVERY_ATTEMPTS, type CourierId, 
 import { useState, type FormEvent } from 'react'
 import { courierName, money } from '../lib/format'
 import { useSession } from '../state/session'
-import { Alert, Modal, useAction } from './ui'
+import { Alert, Modal, useAction, Thumb } from './ui'
 
 type Kind = 'verify' | 'cancel' | 'pack' | 'dispatch' | 'deliver' | 'rto' | 'receive'
 
@@ -98,7 +98,7 @@ function Lines({ order }: { order: Order }) {
     <ul className="mb-4 divide-y divide-slate-100 rounded-md border border-slate-200 text-sm">
       {order.lines.filter((l) => live(l) > 0).map((l) => (
         <li key={l.variantId} className="flex justify-between px-3 py-2">
-          <span>{l.image} {l.name.en} <span className="text-slate-500">· {l.variantLabel.en}</span></span>
+          <span><Thumb image={l.image} photo={l.photo} bg={l.bg} />{l.name.en} <span className="text-slate-500">· {l.variantLabel.en}</span></span>
           <span className="font-semibold">× {live(l)}</span>
         </li>
       ))}
@@ -173,7 +173,7 @@ function PackDialog({ order, onClose, onDone }: DialogProps) {
           <tbody>
             {lines.map((l) => (
               <tr key={l.variantId}>
-                <td className="td">{l.image} {l.name.en} <span className="text-slate-500">· {l.variantLabel.en}</span></td>
+                <td className="td"><Thumb image={l.image} photo={l.photo} bg={l.bg} />{l.name.en} <span className="text-slate-500">· {l.variantLabel.en}</span></td>
                 <td className="td font-mono text-xs">{l.sku}</td>
                 <td className="td text-right">{live(l)}</td>
                 <td className="td text-right">

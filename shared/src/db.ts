@@ -10,13 +10,16 @@
  *  - weighted-average cost is the valuation method
  *  - money as integer paisa
  */
-import { products as seedProducts, seedStock } from './data/catalog'
+import { brands as seedBrands, categories as seedCategories, products as seedProducts, seedStock } from './data/catalog'
+import { productPhotos } from './media'
 import { areas, zoneById } from './data/locations'
 import {
   ApiError,
   type Approval,
   type AuditEntry,
+  type Brand,
   type CartLine,
+  type Category,
   type CodSettlement,
   type Customer,
   type MovementType,
@@ -41,6 +44,8 @@ export const DAY = 86_400_000
 const DB_KEY = 'hb.mockdb.v3'
 
 export interface Db {
+  categories: Category[]
+  brands: Brand[]
   products: Product[]
   stock: Record<string, StockRow>
   movements: StockMovement[]
@@ -70,7 +75,11 @@ function load(): Db {
   const raw = localStorage.getItem(DB_KEY)
   if (raw) {
     try {
-      return JSON.parse(raw) as Db
+      const db = JSON.parse(raw) as Db
+      // Stores saved before categories and brands moved into the database.
+      db.categories ??= structuredClone(seedCategories)
+      db.brands ??= structuredClone(seedBrands)
+      return db
     } catch {
       /* fall through to seed */
     }
@@ -81,7 +90,14 @@ function load(): Db {
 }
 
 function save(db: Db) {
-  localStorage.setItem(DB_KEY, JSON.stringify(db))
+  try {
+    localStorage.setItem(DB_KEY, JSON.stringify(db))
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'QuotaExceededError') {
+      throw new ApiError('STORAGE_FULL', 'Browser storage is full. Remove some uploaded photos and try again.')
+    }
+    throw e
+  }
 }
 
 export function resetDb() {
@@ -118,6 +134,7 @@ export function productViews(db: Db, includeInactive = false): ProductView[] {
     .filter((p) => includeInactive || p.active)
     .map((p) => ({
       ...p,
+      photos: productPhotos(p),
       available: Object.fromEntries(p.variants.map((v) => [v.id, available(db, v.id)])),
     }))
 }
@@ -328,6 +345,7 @@ export function createOrder(
       name: l.product.name,
       variantLabel: l.variant.label,
       image: l.product.image,
+      photo: productPhotos(l.product)[0],
       bg: l.product.bg,
       unitPricePaisa: l.variant.pricePaisa,
       qty: l.line.qty,
@@ -406,6 +424,8 @@ function seed(): Db {
   }
 
   const db: Db = {
+    categories: structuredClone(seedCategories),
+    brands: structuredClone(seedBrands),
     products,
     stock,
     movements,

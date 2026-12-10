@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import type { Product } from '@hb/shared'
 import { galleryOf, type GalleryView, type ViewKind } from '../lib/gallery'
 import { Icon } from './icons'
 import { useI18n, type MessageKey } from '../lib/i18n'
@@ -19,7 +18,7 @@ const VIEW_LABEL: Record<GalleryView['kind'], MessageKey> = {
  */
 export function ViewArt({ view, className = '', style }: { view: GalleryView; className?: string; style?: CSSProperties }) {
   if (view.kind === 'photo') {
-    return <img src={view.src} alt="" draggable={false} className={`h-full w-full object-contain ${className}`} style={style} />
+    return <img src={view.src} alt="" draggable={false} className={`h-full w-full bg-white object-cover ${className}`} style={style} />
   }
   const body: Record<ViewKind, ReactNode> = {
     front: <span className="text-[52cqw] leading-none drop-shadow-[0_6cqw_6cqw_rgba(11,29,58,0.18)]">{view.src}</span>,
@@ -65,7 +64,7 @@ function pointerOrigin(e: { currentTarget: Element; clientX: number; clientY: nu
 }
 
 /** Product page gallery: thumbnails, hover-to-zoom main image, arrows, and a full-screen viewer. */
-export function ProductGallery({ product, name, actions }: { product: Pick<Product, 'image' | 'bg'>; name: string; actions?: ReactNode }) {
+export function ProductGallery({ product, name, actions }: { product: Parameters<typeof galleryOf>[0]; name: string; actions?: ReactNode }) {
   const { t } = useI18n()
   const views = galleryOf(product)
   const [index, setIndex] = useState(0)
@@ -80,7 +79,7 @@ export function ProductGallery({ product, name, actions }: { product: Pick<Produ
         <div className="flex gap-2 md:flex-col" role="tablist" aria-label={t('gallery.views')}>
           {views.map((v, i) => (
             <button
-              key={v.kind}
+              key={i}
               type="button"
               role="tab"
               aria-selected={i === index}
@@ -246,7 +245,7 @@ export function Lightbox({ views, start = 0, name, onClose }: { views: GalleryVi
           <div className="flex gap-2">
             {views.map((v, i) => (
               <button
-                key={v.kind}
+                key={i}
                 type="button"
                 onClick={() => {
                   setIndex(i)

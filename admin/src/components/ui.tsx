@@ -1,4 +1,4 @@
-import { slaState, type Order, type OrderStatus, type PaymentStatus, type SlaState } from '@hb/shared'
+import { photoUrl, slaState, type Order, type OrderStatus, type PaymentStatus, type SlaState } from '@hb/shared'
 import { useEffect, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useToast } from '../state/toast'
@@ -166,5 +166,15 @@ export function Kpi({ label, value, hint, tone, to }: { label: string; value: Re
     </Link>
   ) : (
     <div className="card p-4">{body}</div>
+  )
+}
+
+/** Product thumbnail: the photo when there is one, else the emoji on its tile colour. */
+export function Thumb({ image, photo, bg, size = 'sm' }: { image: string; photo?: string; bg: string; size?: 'sm' | 'md' }) {
+  const cls = size === 'md' ? 'size-8 text-base' : 'size-6 text-sm'
+  return (
+    <span className={`mr-2 inline-flex shrink-0 items-center justify-center overflow-hidden rounded align-middle ${cls}`} style={{ background: bg }} aria-hidden>
+      {photo ? <img src={photoUrl(photo)} alt="" className="h-full w-full bg-white object-cover" /> : image}
+    </span>
   )
 }

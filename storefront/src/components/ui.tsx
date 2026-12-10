@@ -1,12 +1,12 @@
 import type { ReactNode } from 'react'
 import { useI18n } from '../lib/i18n'
-import type { OrderStatus, PaymentStatus } from '@hb/shared'
+import { photoUrl, type OrderStatus, type PaymentStatus } from '@hb/shared'
 
-export function ProductImage({ image, bg, size = 'md' }: { image: string; bg: string; size?: 'sm' | 'md' | 'lg' }) {
+export function ProductImage({ image, photo, bg, size = 'md' }: { image: string; photo?: string; bg: string; size?: 'sm' | 'md' | 'lg' }) {
   const cls = { sm: 'h-14 w-14 text-2xl', md: 'aspect-square w-full text-6xl', lg: 'aspect-square w-full text-9xl' }[size]
   return (
     <div className={`flex items-center justify-center overflow-hidden rounded-lg ${cls}`} style={{ backgroundColor: bg }} aria-hidden>
-      {/^(https?:|\/|data:)/.test(image) ? <img src={image} alt="" className="h-full w-full object-cover" /> : image}
+      {photo || /^(https?:|\/|data:)/.test(image) ? <img src={photoUrl(photo ?? image)} alt="" className="h-full w-full bg-white object-cover" /> : image}
     </div>
   )
 }

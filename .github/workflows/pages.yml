@@ -32,6 +32,7 @@ jobs:
           npm ci --prefix admin
       - name: Build
         run: |
+          node scripts/photos.mjs
           npm --prefix storefront run build
           npm --prefix admin run build
       - name: Assemble site

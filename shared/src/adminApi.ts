@@ -4,7 +4,6 @@
  * writes an audit entry, and refunds, stock adjustments and price changes go
  * through maker-checker approval.
  */
-import { brands, categories } from './data/catalog'
 import {
   audit,
   call,
@@ -32,7 +31,10 @@ import {
   type Order,
   type OrderStatus,
   type Permission,
+  type Brand,
+  type Category,
   type Product,
+  type ProductView,
   type Refund,
   type Role,
   type Staff,
@@ -432,7 +434,7 @@ export const adminApi = {
         const rows = db.products.flatMap((product) =>
           product.variants.map((variant) => ({ product, variant, stock: db.stock[variant.id], available: db.stock[variant.id].onHand - db.stock[variant.id].reserved })),
         )
-        return { rows, movements: db.movements.slice(0, 300), categories }
+        return { rows, movements: db.movements.slice(0, 300), categories: db.categories }
       }),
     ),
 
@@ -488,7 +490,105 @@ export const adminApi = {
     call(() =>
       tx((db) => {
         requireStaff(db)
-        return { products: productViews(db, true), categories, brands, stock: db.stock, pendingPrices: db.approvals.filter((a) => a.status === 'PENDING' && a.kind === 'PRICE_CHANGE') }
+        return { products: productViews(db, true), categories: db.categories, brands: db.brands, stock: db.stock, pendingPrices: db.approvals.filter((a) => a.status === 'PENDING' && a.kind === 'PRICE_CHANGE') }
+      }),
+    ),
+
+  /** Categories and brands, with how many products use each. */
+  taxonomy: () =>
+    call(() =>
+      tx((db) => {
+        requireStaff(db, 'catalog.edit')
+        const count = (key: 'categoryId' | 'brandId') => {
+          const n: Record<string, number> = {}
+          for (const p of db.products) n[p[key]] = (n[p[key]] ?? 0) + 1
+          return n
+        }
+        return { categories: db.categories, brands: db.brands, productsByCategory: count('categoryId'), productsByBrand: count('brandId') }
+      }),
+    ),
+
+  /** Create a category (empty id) or update one. */
+  saveCategory: (input: Category) =>
+    call(() =>
+      tx((db) => {
+        const s = requireStaff(db, 'catalog.edit')
+        const c: Category = { id: input.id, slug: input.slug.trim(), name: { en: input.name.en.trim(), bn: input.name.bn.trim() }, icon: input.icon.trim() }
+        if (!c.name.en || !c.name.bn) throw new ApiError('NAME', 'Enter the name in English and Bangla.')
+        if (!c.icon) throw new ApiError('ICON', 'Enter an icon, for example an emoji.')
+        if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(c.slug)) throw new ApiError('SLUG', 'Slug may use only lowercase letters, digits and single hyphens.')
+        if (db.categories.some((x) => x.slug === c.slug && x.id !== c.id)) throw new ApiError('SLUG', 'Slug must be unique.')
+        const i = db.categories.findIndex((x) => x.id === c.id)
+        if (i < 0) {
+          c.id = nextId(db, 'c')
+          db.categories.push(c)
+          audit(db, s.id, 'category.created', 'category', c.slug)
+        } else {
+          db.categories[i] = c
+          audit(db, s.id, 'category.updated', 'category', c.slug)
+        }
+        return c
+      }),
+    ),
+
+  /** Move a category one place up (-1) or down (1) in the storefront menu. */
+  moveCategory: (id: string, dir: -1 | 1) =>
+    call(() =>
+      tx((db) => {
+        requireStaff(db, 'catalog.edit')
+        const i = db.categories.findIndex((x) => x.id === id)
+        const j = i + dir
+        if (i < 0 || j < 0 || j >= db.categories.length) return
+        ;[db.categories[i], db.categories[j]] = [db.categories[j], db.categories[i]]
+      }),
+    ),
+
+  /** Delete a category. Refused while any product is in it. */
+  deleteCategory: (id: string) =>
+    call(() =>
+      tx((db) => {
+        const s = requireStaff(db, 'catalog.edit')
+        const c = db.categories.find((x) => x.id === id)
+        if (!c) throw new ApiError('NOT_FOUND', 'Category not found.')
+        const n = db.products.filter((p) => p.categoryId === id).length
+        if (n) throw new ApiError('IN_USE', `${n} product(s) are in ${c.name.en}. Move them to another category first.`)
+        db.categories = db.categories.filter((x) => x.id !== id)
+        audit(db, s.id, 'category.deleted', 'category', c.slug)
+      }),
+    ),
+
+  /** Create a brand (empty id) or update one. */
+  saveBrand: (input: Brand) =>
+    call(() =>
+      tx((db) => {
+        const s = requireStaff(db, 'catalog.edit')
+        const b: Brand = { id: input.id, name: { en: input.name.en.trim(), bn: input.name.bn.trim() } }
+        if (!b.name.en || !b.name.bn) throw new ApiError('NAME', 'Enter the name in English and Bangla.')
+        if (db.brands.some((x) => x.name.en.toLowerCase() === b.name.en.toLowerCase() && x.id !== b.id)) throw new ApiError('NAME', `A brand named ${b.name.en} already exists.`)
+        const i = db.brands.findIndex((x) => x.id === b.id)
+        if (i < 0) {
+          b.id = nextId(db, 'b')
+          db.brands.push(b)
+          audit(db, s.id, 'brand.created', 'brand', b.id, b.name.en)
+        } else {
+          db.brands[i] = b
+          audit(db, s.id, 'brand.updated', 'brand', b.id, b.name.en)
+        }
+        return b
+      }),
+    ),
+
+  /** Delete a brand. Refused while any product uses it. */
+  deleteBrand: (id: string) =>
+    call(() =>
+      tx((db) => {
+        const s = requireStaff(db, 'catalog.edit')
+        const b = db.brands.find((x) => x.id === id)
+        if (!b) throw new ApiError('NOT_FOUND', 'Brand not found.')
+        const n = db.products.filter((p) => p.brandId === id).length
+        if (n) throw new ApiError('IN_USE', `${n} product(s) use ${b.name.en}. Move them to another brand first.`)
+        db.brands = db.brands.filter((x) => x.id !== id)
+        audit(db, s.id, 'brand.deleted', 'brand', id, b.name.en)
       }),
     ),
 
@@ -496,12 +596,17 @@ export const adminApi = {
    * Save a product. Price changes on existing variants are not applied: they
    * become PRICE_CHANGE approvals. New variants take their price directly.
    */
-  saveProduct: (input: Product) =>
+  saveProduct: (product: Product) =>
     call(() =>
       tx((db) => {
+        // Callers often pass a ProductView: keep its computed fields out of the stored product.
+        const { available: _available, photos: _photos, ...input } = product as Product & Partial<ProductView>
+        if (!input.uploadedPhotos?.length) delete input.uploadedPhotos
         const s = requireStaff(db, 'catalog.edit')
         if (!input.name.en.trim() || !input.name.bn.trim()) throw new ApiError('NAME', 'Enter the name in English and Bangla.')
         if (!input.variants.length) throw new ApiError('VARIANTS', 'Add at least one variant.')
+        if (!db.categories.some((c) => c.id === input.categoryId)) throw new ApiError('CATEGORY', 'Choose a category.')
+        if (!db.brands.some((b) => b.id === input.brandId)) throw new ApiError('BRAND', 'Choose a brand.')
         const slugTaken = db.products.some((p) => p.slug === input.slug && p.id !== input.id)
         if (!input.slug.trim() || slugTaken) throw new ApiError('SLUG', 'Slug must be unique.')
         const skus = new Set<string>()

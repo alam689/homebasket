@@ -1,7 +1,6 @@
 /**
  * Customer-facing API (storefront). Mirrors the NestJS customer endpoints.
  */
-import { brands, categories } from './data/catalog'
 import {
   addMs,
   call,
@@ -61,7 +60,7 @@ function ownOrder(db: Db, id: string): Order {
 }
 
 export const customerApi = {
-  catalog: () => call(() => tx((db) => ({ categories, brands, products: productViews(db) }))),
+  catalog: () => call(() => tx((db) => ({ categories: db.categories, brands: db.brands, products: productViews(db) }))),
 
   quote: (lines: CartLine[], zoneId?: string, coupon?: string) => call(() => tx((db) => computeQuote(db, lines, zoneId, coupon))),
 

@@ -1,16 +1,21 @@
-import { adminApi, type Product, type Variant } from '@hb/shared'
-import { useMemo, useState, type FormEvent } from 'react'
-import { Alert, Modal, PageHeader, Spinner, useAction } from '../components/ui'
+import { adminApi, photosOf, photoUrl, type Product, type Variant } from '@hb/shared'
+import { useMemo, useState, type ChangeEvent, type FormEvent } from 'react'
+import { Alert, Modal, PageHeader, Spinner, useAction, Thumb } from '../components/ui'
 import { money, toPaisa } from '../lib/format'
+import { imageToDataUrl } from '../lib/image'
+import { useToast } from '../state/toast'
+
+/** Most photos one product can hold. Each is stored in browser storage. */
+const MAX_PHOTOS = 6
 import { useAsync } from '../lib/useAsync'
 
-const blank = (): Product => ({
+const blank = (categoryId: string, brandId: string): Product => ({
   id: '',
   slug: '',
   name: { en: '', bn: '' },
   description: { en: '', bn: '' },
-  categoryId: 'c-women',
-  brandId: 'b-hb',
+  categoryId,
+  brandId,
   image: '🛒',
   bg: '#f1f5f9',
   tags: [],
@@ -36,7 +41,7 @@ export default function Products() {
       <PageHeader
         title="Products"
         sub="Names and descriptions in English and Bangla. Price changes go to Approvals before they reach the storefront."
-        actions={<button type="button" className="btn-primary" onClick={() => setEditing(blank())}>New product</button>}
+        actions={<button type="button" className="btn-primary" onClick={() => setEditing(blank(data.categories[0]?.id ?? '', data.brands[0]?.id ?? ''))}>New product</button>}
       />
       <input className="input mb-3 max-w-xs" placeholder="Name or SKU" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="card overflow-x-auto">
@@ -46,7 +51,7 @@ export default function Products() {
             {rows.map((p) => (
               <tr key={p.id} className="hover:bg-slate-50">
                 <td className="td">
-                  <span className="mr-2 inline-flex h-8 w-8 items-center justify-center rounded" style={{ background: p.bg }}>{p.image}</span>
+                  <Thumb image={p.image} photo={p.photos[0]} bg={p.bg} size="md" />
                   <span className="inline-block align-middle">{p.name.en}<span className="block text-xs text-slate-500">{p.name.bn}</span></span>
                 </td>
                 <td className="td text-xs">{data.categories.find((c) => c.id === p.categoryId)?.name.en}<span className="block text-slate-500">{data.brands.find((b) => b.id === p.brandId)?.name.en}</span></td>
@@ -135,6 +140,7 @@ function ProductForm({ initial, categories, brands, onClose, onSaved }: {
           <label><span className="label">Slug</span><input className="input font-mono" value={p.slug} onChange={(e) => set('slug', e.target.value)} placeholder="auto from name" /></label>
           <label><span className="label">Icon / tile colour</span><span className="flex gap-1"><input className="input w-14 text-center" value={p.image} onChange={(e) => set('image', e.target.value)} /><input className="input h-9 p-1" type="color" value={p.bg} onChange={(e) => set('bg', e.target.value)} /></span></label>
         </div>
+        <PhotoEditor product={p} onChange={(uploadedPhotos) => set('uploadedPhotos', uploadedPhotos)} />
         <label className="block">
           <span className="label">Search terms (comma-separated transliterations and synonyms, e.g. chal, rice)</span>
           <input className="input" value={p.tags.join(', ')} onChange={(e) => set('tags', e.target.value.split(',').map((t) => t.trim()).filter(Boolean))} />
@@ -167,5 +173,70 @@ function ProductForm({ initial, categories, brands, onClose, onSaved }: {
         <div className="flex gap-2"><button className="btn-primary">Save</button><button type="button" className="btn-outline" onClick={onClose}>Cancel</button></div>
       </form>
     </Modal>
+  )
+}
+
+/** Upload, reorder and remove a product's photos. The first photo is the main one. */
+function PhotoEditor({ product, onChange }: { product: Product; onChange: (photos: string[]) => void }) {
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const uploads = product.uploadedPhotos ?? []
+  const folder = photosOf(product.slug)
+  const room = MAX_PHOTOS - uploads.length
+
+  const add = async (e: ChangeEvent<HTMLInputElement>) => {
+    const files = [...(e.target.files ?? [])]
+    e.target.value = ''
+    if (!files.length) return
+    if (files.length > room) toast(`Only ${MAX_PHOTOS} photos per product: the first ${room} were added.`, 'error')
+    setBusy(true)
+    try {
+      const added: string[] = []
+      for (const f of files.slice(0, room)) added.push(await imageToDataUrl(f))
+      onChange([...uploads, ...added])
+    } catch (err) {
+      toast((err as Error).message, 'error')
+    } finally {
+      setBusy(false)
+    }
+  }
+  const move = (from: number, to: number) => {
+    const next = [...uploads]
+    const [it] = next.splice(from, 1)
+    next.splice(to, 0, it)
+    onChange(next)
+  }
+
+  return (
+    <div>
+      <span className="label">Photos (first is the main photo)</span>
+      <div className="flex flex-wrap items-start gap-2">
+        {uploads.map((src, i) => (
+          <figure key={i} className="w-24">
+            <img src={src} alt={`Photo ${i + 1}`} className={`size-24 rounded border bg-white object-cover ${i === 0 ? 'border-brand-500 ring-2 ring-brand-500' : 'border-slate-200'}`} />
+            <figcaption className="mt-1 flex justify-between text-xs">
+              {i === 0 ? <span className="font-semibold text-brand-700">Main</span> : <button type="button" className="text-brand-700" onClick={() => move(i, 0)}>Make main</button>}
+              <button type="button" className="text-red-600" onClick={() => onChange(uploads.filter((_, j) => j !== i))}>Remove</button>
+            </figcaption>
+          </figure>
+        ))}
+        {room > 0 && (
+          <label className={`flex size-24 cursor-pointer flex-col items-center justify-center rounded border-2 border-dashed border-slate-300 text-center text-xs text-slate-500 hover:border-brand-500 ${busy ? 'opacity-50' : ''}`}>
+            <span className="text-2xl leading-none">+</span>
+            {busy ? 'Adding…' : 'Upload'}
+            <input type="file" accept="image/*" multiple className="sr-only" disabled={busy} onChange={add} />
+          </label>
+        )}
+      </div>
+      {!uploads.length && folder.length > 0 && (
+        <p className="mt-1 flex items-center gap-1 text-xs text-slate-500">
+          Now showing {folder.length} photo(s) from storefront/public/products/:
+          {folder.map((f) => <img key={f} src={photoUrl(f)} alt="" className="size-6 rounded object-cover" />)}
+          Uploading replaces them.
+        </p>
+      )}
+      {!uploads.length && !folder.length && <p className="mt-1 text-xs text-slate-500">No photos: the storefront shows the icon and tile colour.</p>}
+      <p className="mt-1 text-xs text-slate-500">Photos are resized to 1000 px and saved in this browser only.</p>
+    </div>
   )
 }

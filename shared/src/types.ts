@@ -46,11 +46,18 @@ export interface Product {
   variants: Variant[]
   /** Hidden from the storefront when false. */
   active: boolean
+  /**
+   * Photos uploaded in the admin, as image data URLs, main first. When present they replace the
+   * files in storefront/public/products/ for this product.
+   */
+  uploadedPhotos?: string[]
 }
 
 /** Product with live availability per variant, as the API returns it. */
 export interface ProductView extends Product {
   available: Record<string, number>
+  /** Photos to show, main first: uploads, else files from storefront/public/products/. Empty means show the emoji. */
+  photos: string[]
 }
 
 export interface CartLine {
@@ -141,6 +148,8 @@ export interface OrderLine {
   name: Localized
   variantLabel: Localized
   image: string
+  /** Main product photo at order time, if the product had one. */
+  photo?: string
   bg: string
   unitPricePaisa: Paisa
   qty: number

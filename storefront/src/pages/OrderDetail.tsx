@@ -129,7 +129,7 @@ export default function OrderDetail() {
           <h2 className="px-5 py-3 font-semibold">{t('order.items')}</h2>
           {order.lines.map((l) => (
             <div key={l.variantId} className="flex items-center gap-4 px-5 py-3 text-sm">
-              <ProductImage image={l.image} bg={l.bg} size="sm" />
+              <ProductImage image={l.image} photo={l.photo} bg={l.bg} size="sm" />
               <div className="flex-1">
                 <p className="font-medium">{L(l.name)}</p>
                 <p className="text-xs text-slate-500">{L(l.variantLabel)} · {l.sku} · {money(l.unitPricePaisa)} × {num(l.qty)}</p>
