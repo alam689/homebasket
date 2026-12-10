@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { api } from '../api'
+import { usingServer } from '@hb/shared'
 import { useI18n } from '../lib/i18n'
 import { CategoryIcon } from './ui'
 import { useAuth } from '../state/auth'
@@ -165,6 +166,8 @@ function Footer() {
 }
 
 function DemoBar() {
+  // With the API server the data is shared in Postgres: no browser-only note, no reset button.
+  if (usingServer) return null
   return (
     <div className="bg-navy-950 px-4 py-1.5 text-center text-xs text-navy-100/80">
       Demo build: data is stored in this browser and payments use a bKash sandbox stand-in. Coupons: WELCOME10, FREEDEL.{' '}

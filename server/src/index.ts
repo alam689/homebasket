@@ -89,6 +89,10 @@ async function handle(req: IncomingMessage, res: ServerResponse) {
   const m = /^\/api\/(customer|admin)\/([A-Za-z]+)$/.exec(url.pathname)
   if (req.method !== 'POST' || !m) return send(res, 404, { error: { code: 'NOT_FOUND', message: 'No such endpoint.' } })
   const scope = m[1] as Scope
+  // Wiping the whole database is for the browser demo only. On the server it needs HB_ALLOW_DEMO_RESET=1.
+  if (m[2] === 'demoReset' && process.env.HB_ALLOW_DEMO_RESET !== '1') {
+    return send(res, 403, { error: { code: 'FORBIDDEN', message: 'Resetting the data is turned off on this server.' } })
+  }
   const fn = Object.hasOwn(APIS[scope], m[2]) ? APIS[scope][m[2]] : undefined
   if (typeof fn !== 'function') return send(res, 404, { error: { code: 'NOT_FOUND', message: `Unknown method ${m[2]}.` } })
 
