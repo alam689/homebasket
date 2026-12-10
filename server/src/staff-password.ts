@@ -1,7 +1,7 @@
 /**
  * Set staff passwords from the terminal, e.g. when the super admin is locked out.
- *   npm --prefix server run staff-password -- admin@homebusket.test            random temporary password
- *   npm --prefix server run staff-password -- admin@homebusket.test 'Pass#123'  this temporary password
+ *   npm --prefix server run staff-password -- admin@homebusket.com            random temporary password
+ *   npm --prefix server run staff-password -- admin@homebusket.com 'Pass#123'  this temporary password
  *   npm --prefix server run staff-password -- --all 'hb1234#'                  every active account
  * Everyone set this way must choose their own password at their next sign-in.
  * Stop the API server first: it keeps its own copy of the data and would overwrite this change.

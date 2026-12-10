@@ -69,7 +69,7 @@ export default function Login() {
             <div className="flex flex-wrap gap-1">
               {DEMO_ACCOUNTS.map(([user, role]) => (
                 <button key={user} type="button" className="rounded border border-slate-200 px-2 py-1 hover:border-navy-500 hover:bg-navy-50"
-                  onClick={() => { setEmail(`${user}@homebusket.test`); setPassword(DEMO_PASSWORD) }}>
+                  onClick={() => { setEmail(`${user}@homebusket.com`); setPassword(DEMO_PASSWORD) }}>
                   {role}
                 </button>
               ))}

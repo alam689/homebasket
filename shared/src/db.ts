@@ -90,6 +90,11 @@ function load(): Db {
       blocked.name = 'Rafiq (COD blocked)'
       for (const a of blocked.addresses) if (a.recipientName === 'Blocked Buyer') a.recipientName = blocked.name
     }
+    // Staff emails moved from @homebusket.test to @homebusket.com.
+    for (const s of db.staff) {
+      const moved = s.email.replace(/@homebusket\.test$/i, '@homebusket.com')
+      if (moved !== s.email && !db.staff.some((o) => o.email.toLowerCase() === moved.toLowerCase())) s.email = moved
+    }
     return db
   }
   const fresh = seed()
@@ -379,12 +384,12 @@ export function deliverAll(o: Order, note: string, proof: 'OTP' | 'PHOTO', at = 
 // ---------- seed ----------
 
 const STAFF: StaffRecord[] = [
-  { id: 'st-admin', name: 'Farhana Akter', email: 'admin@homebusket.test', role: 'SUPER_ADMIN', warehouseId: 'wh-tejgaon' },
-  { id: 'st-manager', name: 'Rahim Uddin', email: 'manager@homebusket.test', role: 'MANAGER', warehouseId: 'wh-tejgaon' },
-  { id: 'st-warehouse', name: 'Karim Hossain', email: 'warehouse@homebusket.test', role: 'WAREHOUSE', warehouseId: 'wh-tejgaon' },
-  { id: 'st-dispatch', name: 'Sumon Das', email: 'dispatch@homebusket.test', role: 'DISPATCH', warehouseId: 'wh-tejgaon' },
-  { id: 'st-finance', name: 'Nusrat Jahan', email: 'finance@homebusket.test', role: 'FINANCE', warehouseId: 'wh-tejgaon' },
-  { id: 'st-support', name: 'Tania Rahman', email: 'support@homebusket.test', role: 'SUPPORT', warehouseId: 'wh-tejgaon' },
+  { id: 'st-admin', name: 'Farhana Akter', email: 'admin@homebusket.com', role: 'SUPER_ADMIN', warehouseId: 'wh-tejgaon' },
+  { id: 'st-manager', name: 'Rahim Uddin', email: 'manager@homebusket.com', role: 'MANAGER', warehouseId: 'wh-tejgaon' },
+  { id: 'st-warehouse', name: 'Karim Hossain', email: 'warehouse@homebusket.com', role: 'WAREHOUSE', warehouseId: 'wh-tejgaon' },
+  { id: 'st-dispatch', name: 'Sumon Das', email: 'dispatch@homebusket.com', role: 'DISPATCH', warehouseId: 'wh-tejgaon' },
+  { id: 'st-finance', name: 'Nusrat Jahan', email: 'finance@homebusket.com', role: 'FINANCE', warehouseId: 'wh-tejgaon' },
+  { id: 'st-support', name: 'Tania Rahman', email: 'support@homebusket.com', role: 'SUPPORT', warehouseId: 'wh-tejgaon' },
 ]
 
 const DEMO_CUSTOMERS: { mobile: string; name: string; areaId: string; upazilaId: string; districtId: string; divisionId: string; line: string }[] = [
