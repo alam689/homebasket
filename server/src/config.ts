@@ -10,5 +10,5 @@ process.env.PGUSER ??= 'postgres'
 process.env.PGDATABASE ??= 'homebasket'
 
 export const PORT = Number(process.env.HB_API_PORT ?? 4000)
-/** Listen on this machine only by default: staff sign-in has no password yet. */
+/** Listen on this machine only by default; in production a reverse proxy (nginx) sits in front. */
 export const HOST = process.env.HB_API_HOST ?? '127.0.0.1'

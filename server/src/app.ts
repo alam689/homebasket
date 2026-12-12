@@ -9,6 +9,9 @@
  * out, the response sets X-Set-Customer-Token / X-Set-Admin-Token (empty = signed out).
  */
 import express, { type NextFunction, type Request, type Response } from 'express'
+import { existsSync } from 'node:fs'
+import { join, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { ApiError } from '../../shared/src/types'
 import { admin } from './api/admin'
 import { Ctx } from './api/context'
@@ -23,6 +26,8 @@ const HANDLERS: Record<Scope, Record<string, (ctx: Ctx, ...args: unknown[]) => P
 }
 const HEADER: Record<Scope, string> = { customer: 'x-customer-token', admin: 'x-admin-token' }
 const SET_HEADER: Record<Scope, string> = { customer: 'X-Set-Customer-Token', admin: 'X-Set-Admin-Token' }
+
+const WEB_DIST = fileURLToPath(new URL('../../web/dist', import.meta.url))
 
 const fail = (res: Response, status: number, code: string, message: string) => res.status(status).json({ error: { code, message } })
 
@@ -62,6 +67,23 @@ export function createApp() {
   })
 
   app.use('/api', (_req, res) => fail(res, 404, 'NOT_FOUND', 'No such endpoint.'))
+
+  // The built web app (npm run build → web/dist), when present: one process serves site and API.
+  if (existsSync(WEB_DIST)) {
+    app.use(
+      express.static(WEB_DIST, {
+        index: false,
+        // Vite fingerprints files in assets/, so they never change; everything else is revalidated.
+        setHeaders: (res, file) =>
+          res.set('Cache-Control', file.includes(`${sep}assets${sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache'),
+      }),
+    )
+    // Client-side routes (/products/…, /admin/…) all load index.html; the router takes it from there.
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') return next()
+      res.set('Cache-Control', 'no-cache').sendFile(join(WEB_DIST, 'index.html'))
+    })
+  }
 
   // Express 5 passes rejected promises from handlers here.
   app.use((e: unknown, _req: Request, res: Response, _next: NextFunction) => {
